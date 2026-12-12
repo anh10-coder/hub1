@@ -1,0 +1,449 @@
+/* =========================================================================
+   STUDY HUB — ORBIT IMAGES MUSIC SELECTOR (ANTI-AI EDITORIAL CRAFT)
+   - Background trigger: small transparent square at top-left corner
+   - Workspace trigger: integrated cleanly inside .topbar-right
+   - OrbitImages: tilted -8deg ellipse, 3D depth scaling, drag/fling, click-to-front
+   - Controls: Play/Pause, Seek bar, Volume slider, Mute/Unmute
+   ========================================================================= */
+.music-corner-trigger {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top, 18px));
+  left: max(18px, env(safe-area-inset-left, 18px));
+  z-index: 95;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 14, 27, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(248, 250, 252, 0.88);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.music-corner-trigger:hover {
+  background: rgba(8, 14, 27, 0.44);
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+}
+.music-corner-trigger:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Playing hairline indicator inside trigger (both Hub corner & Workspace topbar) */
+.music-trigger-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 13px;
+}
+.music-trigger-bars span {
+  display: block;
+  width: 1.8px;
+  border-radius: 2px;
+  background: currentColor;
+  height: 5px;
+  transition: height 180ms ease;
+}
+.music-trigger-bars span:nth-child(2) { height: 11px; }
+.music-trigger-bars span:nth-child(3) { height: 7px; }
+
+.is-music-playing .music-trigger-bars span {
+  animation: orbitEqBar 1.1s ease-in-out infinite;
+}
+.is-music-playing .music-trigger-bars span:nth-child(2) { animation-delay: 0.22s; }
+.is-music-playing .music-trigger-bars span:nth-child(3) { animation-delay: 0.44s; }
+
+@keyframes orbitEqBar {
+  0%, 100% { height: 4px; }
+  50% { height: 13px; }
+}
+
+/* Overlay modal */
+.orbit-music-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 180ms linear;
+}
+.orbit-music-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.orbit-music-sheet {
+  position: relative;
+  width: min(740px, 100%);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(18, 24, 38, 0.72), rgba(8, 12, 22, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  padding: 22px 22px 24px;
+  color: #f1f5f9;
+  font-family: var(--hub-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif);
+  transform: translateY(12px);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.orbit-music-overlay.is-open .orbit-music-sheet {
+  transform: translateY(0);
+}
+
+.orbit-music-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.orbit-music-heading {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(248, 250, 252, 0.92);
+}
+.orbit-music-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(203, 213, 225, 0.72);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.orbit-music-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* =========================================================================
+   REACT BITS ORBIT IMAGES STAGE (ELLIPSE · ROTATION -8deg · DEPTH 0.6)
+   ========================================================================= */
+.orbit-stage {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  margin: 4px auto 12px;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.orbit-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.orbit-path-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.orbit-center-label {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 24px;
+}
+.orbit-center-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 12px rgba(4, 8, 18, 0.9);
+}
+.orbit-center-sub {
+  margin-top: 3px;
+  font-size: 0.82rem;
+  color: rgba(203, 213, 225, 0.7);
+}
+
+.orbit-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.orbit-music-overlay.is-open .orbit-item { will-change: transform, opacity; }
+.orbit-item:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.orbit-item-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 220ms ease;
+}
+.orbit-item:hover .orbit-item-inner {
+  transform: scale(1.07);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+.orbit-item.is-active .orbit-item-inner {
+  border-color: rgba(248, 250, 252, 0.62);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+}
+
+.orbit-item-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* Editorial sleeve placeholder when user has not attached cover image yet */
+.orbit-sleeve {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 9px 10px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(16, 22, 36, 0.32));
+  color: rgba(255, 255, 255, 0.94);
+  text-align: left;
+}
+.orbit-sleeve-num {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: rgba(203, 213, 225, 0.56);
+}
+.orbit-sleeve-name {
+  font-size: 0.82rem;
+  line-height: 1.2;
+  color: rgba(248, 250, 252, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   EDITORIAL PLAYER CONTROLS (SEEK BAR · PLAY/PAUSE · VOLUME · MUTE)
+   ========================================================================= */
+.orbit-player-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orbit-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.orbit-time {
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(203, 213, 225, 0.72);
+  min-width: 34px;
+}
+.orbit-time.is-right {
+  text-align: right;
+}
+
+.orbit-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  outline: none;
+}
+.orbit-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.45);
+  cursor: pointer;
+}
+.orbit-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.45);
+  cursor: pointer;
+}
+
+.orbit-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.orbit-transport {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.orbit-ctrl-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+}
+.orbit-ctrl-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.orbit-ctrl-btn.is-primary {
+  width: 38px;
+  height: 38px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+.orbit-ctrl-btn.is-primary:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.orbit-volume-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 132px;
+}
+.orbit-volume-range {
+  width: 88px;
+}
+
+.orbit-status-note {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  .orbit-music-sheet {
+    padding: 16px 14px 18px;
+    border-radius: 15px;
+  }
+  .orbit-stage {
+    height: 196px;
+  }
+  .orbit-volume-wrap {
+    min-width: 112px;
+  }
+  .orbit-volume-range {
+    width: 70px;
+  }
+}
+
+.orbit-sleeve.is-minimal-num {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.orbit-sleeve-big {
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  letter-spacing: 0.02em;
+}
+
+/* =========================================================================
+   FULLSCREEN TOGGLE BUTTON (DESKTOP & MOBILE · NATIVE + IMMERSIVE FALLBACK)
+   ========================================================================= */
+.fs-corner-trigger {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top, 18px));
+  left: calc(max(18px, env(safe-area-inset-left, 18px)) + 46px);
+  z-index: 95;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 14, 27, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(248, 250, 252, 0.88);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 220ms ease;
+}
+.fs-corner-trigger:hover {
+  background: rgba(8, 14, 27, 0.44);
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+}
+.fs-corner-trigger:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.fs-corner-trigger svg,
+[data-fs-trigger] svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.fs-ic-exit { display: none; }
+html.is-fullscreen-active .fs-ic-enter { display: none; }
+html.is-fullscreen-active .fs-ic-exit { display: block; }
+html.is-fullscreen-active .fs-corner-trigger,
+html.is-fullscreen-active [data-fs-trigger] {
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+html.is-pseudo-fullscreen,
+html.is-pseudo-fullscreen body {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}

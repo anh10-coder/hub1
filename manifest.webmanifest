@@ -1,0 +1,18 @@
+{
+  "name": "Study Hub — 12 Môn Học",
+  "short_name": "Study Hub",
+  "description": "Không gian ôn tập 12 môn học kèm nhạc nền và hình nền tương tác.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081120",
+  "theme_color": "#081120",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
