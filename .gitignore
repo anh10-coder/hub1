@@ -1,0 +1,22 @@
+# Music audio and cover images (excluded from repo)
+music/*.mp3
+music/*.wav
+music/*.ogg
+music/*.m4a
+music/*.aac
+music/*.flac
+music/*.wma
+music/*.jpg
+music/*.jpeg
+music/*.png
+music/*.webp
+music/*.gif
+music/*.bmp
+music/*.avif
+
+# Environment & OS artifacts
+.env
+.env.*
+*.pem
+.DS_Store
+Thumbs.db
