@@ -326,10 +326,10 @@ function drawScoreCardCanvas(result, parts, rankText) {
 
   // Header badge
   ctx.fillStyle = "#60A5FA";
-  ctx.fillRect(104, 108, 220, 52);
+  ctx.fillRect(104, 108, 264, 52);
   ctx.fillStyle = "#0A101B";
   ctx.font = "bold 28px monospace";
-  ctx.fillText("HUB v2 · THPT", 122, 144);
+  ctx.fillText("HUB v2 · THPT", 124, 144);
 
   ctx.fillStyle = "#9EB0C7";
   ctx.font = "600 26px sans-serif";
@@ -497,6 +497,7 @@ async function fetchLeaderboard() {
             </div>`
         )
         .join("");
+      await renderMath(topWrongEl);
     }
     if (lb.room_status === "closed") {
       state.roomClosed = true;
