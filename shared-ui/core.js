@@ -231,8 +231,11 @@ function ensureKatexLoaded() {
   return katexLoaderPromise;
 }
 
+const MATH_DELIMITER_RE = /\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
+
 export async function renderMath(rootEl) {
   if (!rootEl) return;
+  if (!MATH_DELIMITER_RE.test(rootEl.textContent || "")) return;
   const loaded = await ensureKatexLoaded();
   if (!loaded || typeof window.renderMathInElement !== "function") return;
   window.renderMathInElement(rootEl, {

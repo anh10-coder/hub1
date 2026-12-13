@@ -35,6 +35,8 @@ const state = {
   submitting: false,
   timerHandle: null,
   pollHandle: null,
+  pollStartedAt: 0,
+  roomClosed: false,
   result: null,
   leaderboard: null,
 };
@@ -211,6 +213,15 @@ function startServerTimer() {
 }
 
 async function handleVisibilityChange() {
+  if (state.stage === "result") {
+    if (document.hidden) {
+      clearInterval(state.pollHandle);
+      state.pollHandle = null;
+    } else if (!state.roomClosed && Date.now() - state.pollStartedAt < 5 * 60 * 1000) {
+      startLeaderboardPolling(false);
+    }
+    return;
+  }
   if (state.stage !== "active" || !state.attemptId) return;
   if (document.hidden) {
     state.tabSwitches += 1;
@@ -487,15 +498,36 @@ async function fetchLeaderboard() {
         )
         .join("");
     }
+    if (lb.room_status === "closed") {
+      state.roomClosed = true;
+      clearInterval(state.pollHandle);
+      state.pollHandle = null;
+      const badge = document.getElementById("lb-poll-badge");
+      if (badge) badge.textContent = "Phòng thi đã đóng";
+    }
   } catch {}
 }
 
-function startLeaderboardPolling() {
+function startLeaderboardPolling(resetClock = true) {
   clearInterval(state.pollHandle);
+  state.pollHandle = null;
+  if (state.roomClosed || document.hidden) return;
+  if (resetClock) state.pollStartedAt = Date.now();
   fetchLeaderboard();
   // shortcut: dùng polling 4s trên Vercel Serverless thay WebSocket;
   // nâng cấp sang Supabase Realtime / WebSocket khi nhiều lớp thi đồng thời.
-  state.pollHandle = setInterval(fetchLeaderboard, LEADERBOARD_POLL_INTERVAL_MS);
+  state.pollHandle = setInterval(() => {
+    if (state.roomClosed || document.hidden || Date.now() - state.pollStartedAt >= 5 * 60 * 1000) {
+      clearInterval(state.pollHandle);
+      state.pollHandle = null;
+      const badge = document.getElementById("lb-poll-badge");
+      if (badge && !state.roomClosed && !document.hidden) {
+        badge.textContent = "Đã dừng tự cập nhật";
+      }
+      return;
+    }
+    fetchLeaderboard();
+  }, LEADERBOARD_POLL_INTERVAL_MS);
 }
 
 function bindEvents() {
@@ -572,10 +604,13 @@ function bindEvents() {
   });
 
   document.addEventListener("visibilitychange", handleVisibilityChange);
-  window.addEventListener("beforeunload", () => {
+  const stopTimers = () => {
     clearInterval(state.timerHandle);
     clearInterval(state.pollHandle);
-  });
+    state.pollHandle = null;
+  };
+  window.addEventListener("pagehide", stopTimers);
+  window.addEventListener("beforeunload", stopTimers);
 }
 
 function init() {
