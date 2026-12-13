@@ -39,7 +39,8 @@ def get_database_url(domain: DBDomain) -> str:
 def get_connection(domain: DBDomain) -> Iterator[psycopg.Connection]:
     """Open a psycopg3 connection locked to a single schema search_path."""
     dsn = get_database_url(domain)
-    conn = psycopg.connect(dsn)
+    # Disable prepared statements for Supabase PgBouncer transaction pooler (:6543) compatibility.
+    conn = psycopg.connect(dsn, prepare_threshold=None)
     try:
         # Lock search_path via allowlisted Identifier and commit so callers don't inherit an open tx.
         with conn.cursor() as cur:

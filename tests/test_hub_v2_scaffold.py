@@ -218,9 +218,10 @@ def test_database_connection_guards_and_commits_search_path(monkeypatch: pytest.
 
     monkeypatch.setenv("DB_EXAM_URL", "postgresql://example/db")
     fake_conn = MagicMock()
-    with patch("databases.connection.psycopg.connect", return_value=fake_conn):
+    with patch("databases.connection.psycopg.connect", return_value=fake_conn) as mock_connect:
         with get_connection("exam") as conn:
             assert conn is fake_conn
+    mock_connect.assert_called_once_with("postgresql://example/db", prepare_threshold=None)
     fake_conn.commit.assert_called_once()
     fake_conn.close.assert_called_once()
 
