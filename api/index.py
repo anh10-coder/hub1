@@ -31,6 +31,7 @@ if _ENV_FILE.is_file():
             _k, _v = _line.split("=", 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip("\"'"))
 
+from databases.connection import check_global_rate_limit
 from services.svc_catalog.router import router as catalog_router
 from services.svc_exam_engine.router import router as exam_engine_router
 from services.svc_importer.router import router as importer_router
@@ -53,10 +54,11 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Admin-Secret"],
 )
 
-# shortcut: V1 in-memory per-instance sliding-window rate limiter on Vercel Serverless;
-# move to Upstash Redis or Vercel WAF custom rate-limit rules when scaling across regions.
+# shortcut: V1 uses global Postgres rate limiting (progress.rate_limits) on sensitive auth/sync routes
+# and in-memory per-instance limits on hot public routes; move all edge throttling to Vercel WAF/Upstash later.
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 _RATE_WINDOW_SECONDS = 60.0
+_GLOBAL_RATE_PREFIXES = ("/api/admin/", "/api/progress/claim-code", "/api/progress/transfer-code")
 _RATE_LIMIT_RULES: tuple[tuple[str, int], ...] = (
     ("/api/admin/", 30),
     ("/api/progress/claim-code", 15),
@@ -74,6 +76,20 @@ async def rate_limit_middleware(request: Request, call_next):
     limit = next((cap for prefix, cap in _RATE_LIMIT_RULES if path.startswith(prefix)), 120)
     client_ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "local")).split(",")[0].strip()
     bucket_key = f"{client_ip}:{path.split('/')[2] if path.count('/') >= 2 else 'root'}"
+
+    use_global_db = os.getenv(
+        "GLOBAL_RATE_LIMIT_DB",
+        "true" if os.getenv("APP_ENV") == "production" else "false",
+    ).lower() == "true"
+    if any(path.startswith(p) for p in _GLOBAL_RATE_PREFIXES) and use_global_db:
+        try:
+            if not check_global_rate_limit(bucket_key, limit, int(_RATE_WINDOW_SECONDS)):
+                return JSONResponse(status_code=429, content={"detail": "Quá nhiều yêu cầu, vui lòng thử lại sau giây lát."})
+            return await call_next(request)
+        except Exception:
+            # Fallback to in-memory limiter if DB is temporarily unreachable
+            pass
+
     now = time.monotonic()
     q = _RATE_BUCKETS[bucket_key]
     while q and now - q[0] > _RATE_WINDOW_SECONDS:

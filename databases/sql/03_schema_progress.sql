@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS progress.study_events (
     recorded_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS progress.rate_limits (
+    bucket_key        TEXT PRIMARY KEY,
+    hits              INTEGER NOT NULL DEFAULT 1 CHECK (hits >= 1),
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_progress_wrong_bank_student_subject
     ON progress.wrong_bank (student_id, subject_id, mastered);
 

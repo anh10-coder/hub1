@@ -316,6 +316,16 @@ def test_api_rate_limit_blocks_excess_requests(monkeypatch: pytest.MonkeyPatch) 
     gw._RATE_BUCKETS.clear()
 
 
+def test_global_rate_limit_db_path_blocks_when_counter_exceeded(monkeypatch: pytest.MonkeyPatch) -> None:
+    import api.index as gw
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("GLOBAL_RATE_LIMIT_DB", "true")
+    monkeypatch.setattr(gw, "check_global_rate_limit", lambda key, limit, win: False)
+    r = client.post("/api/progress/claim-code", json={})
+    assert r.status_code == 429
+
+
 def test_frontend_apps_hygiene_and_web_exam_isolation() -> None:
     from pathlib import Path
 

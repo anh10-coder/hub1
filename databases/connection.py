@@ -48,3 +48,28 @@ def get_connection(domain: DBDomain) -> Iterator[psycopg.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+def check_global_rate_limit(bucket_key: str, limit: int, window_seconds: int = 60) -> bool:
+    """Atomic fixed-window counter in `progress.rate_limits`. Returns True if allowed."""
+    query = """
+        INSERT INTO progress.rate_limits (bucket_key, hits, window_started_at)
+        VALUES (%s, 1, NOW())
+        ON CONFLICT (bucket_key) DO UPDATE SET
+            hits = CASE
+                WHEN progress.rate_limits.window_started_at <= NOW() - make_interval(secs => %s)
+                THEN 1
+                ELSE progress.rate_limits.hits + 1
+            END,
+            window_started_at = CASE
+                WHEN progress.rate_limits.window_started_at <= NOW() - make_interval(secs => %s)
+                THEN NOW()
+                ELSE progress.rate_limits.window_started_at
+            END
+        RETURNING hits
+    """
+    with get_connection("progress") as conn, conn.cursor() as cur:
+        cur.execute(query, (bucket_key, window_seconds, window_seconds))
+        hits = int(cur.fetchone()[0])  # type: ignore[index]
+        conn.commit()
+    return hits <= limit
