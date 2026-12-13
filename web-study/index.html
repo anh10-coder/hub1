@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB v2 — Luyện Đề Cương & Dọn Sổ Nợ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <style>
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-2);
+      padding: 4px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+    }
+    .mode-tab {
+      min-height: 44px;
+      border: 0;
+      border-radius: calc(var(--r-md) - 2px);
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mode-tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-3);
+    }
+    @media (min-width: 768px) {
+      .filter-bar { grid-template-columns: 1fr 1.2fr 0.9fr 1.4fr; }
+    }
+    .cram-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-2);
+      min-height: 44px;
+      padding: 0 var(--sp-3);
+      border-radius: var(--r-md);
+      border: 1px solid var(--warn-border);
+      background: var(--warn-soft);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cram-switch[aria-checked="true"] {
+      background: var(--warn);
+      color: #ffffff;
+      border-color: var(--warn);
+    }
+    [data-theme="night"] .cram-switch[aria-checked="true"],
+    [data-theme="focus"] .cram-switch[aria-checked="true"] {
+      color: #09090b;
+    }
+    .opt-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+    .opt-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--sp-3);
+      padding: var(--sp-3);
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .opt-item.is-correct {
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+      font-weight: 600;
+    }
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .opt-item.is-wrong {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+    .tf-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--sp-3);
+      align-items: center;
+      padding: var(--sp-3);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+    }
+    .tf-toggle { display: inline-flex; gap: 6px; }
+    .tf-toggle button {
+      min-width: 52px;
+      min-height: 40px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tf-toggle button[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .core-point-box {
+      padding: var(--sp-3) var(--sp-4);
+      border-radius: var(--r-md);
+      border-left: 4px solid var(--ok);
+      background: var(--ok-soft);
+    }
+  </style>
+</head>
+<body>
+  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Ôn Tập</div>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../web-portal/index.html">
+        <span class="brand-badge">← Portal</span>
+        <span>Luyện Đề Cương</span>
+      </a>
+      <div class="toolbar-group">
+        <button type="button" id="open-sync-btn" class="btn" style="min-height: 38px; padding: 0 12px; font-size: 0.85rem;">
+          Đồng bộ 6 ký tự
+        </button>
+        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
+        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container stack">
+    <div class="row-between">
+      <div class="mode-tabs" role="tablist" aria-label="Chế độ học" style="flex: 1; max-width: 440px;">
+        <button type="button" class="mode-tab" role="tab" id="tab-read" data-mode="read" aria-selected="true">
+          Đọc Đề Cương
+        </button>
+        <button type="button" class="mode-tab" role="tab" id="tab-practice" data-mode="practice" aria-selected="false">
+          Luyện Câu &amp; Sổ Nợ
+        </button>
+      </div>
+      <ambient-audio-bar></ambient-audio-bar>
+    </div>
+
+    <!-- Bộ lọc chung trên 1 nguồn dữ liệu -->
+    <section class="card stack-sm" aria-label="Bộ lọc đề cương">
+      <div class="filter-bar">
+        <div class="stack-sm">
+          <label for="subject-select" style="font-size: 0.8rem; font-weight: 600;">Môn học</label>
+          <select id="subject-select" class="select"></select>
+        </div>
+        <div class="stack-sm">
+          <label for="chapter-select" style="font-size: 0.8rem; font-weight: 600;">Chương / Chủ đề</label>
+          <select id="chapter-select" class="select"><option value="">Tất cả chương</option></select>
+        </div>
+        <div class="stack-sm">
+          <label for="type-select" style="font-size: 0.8rem; font-weight: 600;">Dạng câu THPT</label>
+          <select id="type-select" class="select">
+            <option value="">Tất cả 3 phần</option>
+            <option value="part1_mcq">Phần I · Trắc nghiệm</option>
+            <option value="part2_tf4">Phần II · Đúng/Sai 4 ý</option>
+            <option value="part3_short">Phần III · Trả lời ngắn</option>
+          </select>
+        </div>
+        <div class="stack-sm">
+          <label for="search-input" style="font-size: 0.8rem; font-weight: 600;">Tìm từ khóa tiếng Việt</label>
+          <input id="search-input" class="input" type="search" placeholder="VD: dan so, do thi hoa...">
+        </div>
+      </div>
+
+      <div class="row-between" style="padding-top: var(--sp-2);">
+        <div class="row" style="gap: 8px;">
+          <button type="button" id="cram-toggle" class="cram-switch" role="switch" aria-checked="false">
+            <span id="cram-icon"></span>
+            <span>15 phút trước giờ G</span>
+          </button>
+          <button type="button" id="debt-only-toggle" class="btn" aria-pressed="false" hidden>
+            Chỉ làm Sổ nợ (<span id="debt-count-label">0</span>)
+          </button>
+        </div>
+        <span id="result-meta" class="text-muted" style="font-size: 0.875rem;">Đang tải dữ liệu...</span>
+      </div>
+    </section>
+
+    <div id="study-alert" role="status" aria-live="polite" hidden></div>
+
+    <!-- KHU VỰC 1: ĐỌC ĐỀ CƯƠNG -->
+    <section id="read-view" class="stack" aria-label="Danh sách đề cương"></section>
+
+    <!-- KHU VỰC 2: LUYỆN CÂU & DỌN SỔ NỢ -->
+    <section id="practice-view" class="stack" aria-label="Luyện câu tương tác" hidden></section>
+
+    <nav id="pagination-bar" class="row-between" aria-label="Phân trang" hidden>
+      <button type="button" id="prev-page-btn" class="btn">← Trang trước</button>
+      <span id="page-indicator" class="mono text-muted"></span>
+      <button type="button" id="next-page-btn" class="btn">Trang sau →</button>
+    </nav>
+  </main>
+
+  <!-- MODAL ĐỒNG BỘ 6 KÝ TỰ GIỮA MÁY TÍNH VÀ ĐIỆN THOẠI -->
+  <dialog id="sync-dialog" class="hub-dialog" aria-labelledby="sync-dialog-title">
+    <div class="stack" style="padding: var(--sp-5);">
+      <div class="row-between">
+        <h2 id="sync-dialog-title">Đồng bộ tiến độ (Mã 6 ký tự)</h2>
+        <button type="button" id="sync-close-btn" class="btn btn-ghost" aria-label="Đóng">Đóng</button>
+      </div>
+      <p class="text-muted" style="font-size: 0.9rem;">
+        Chuyển tổ hợp 4 môn và Sổ nợ câu sai giữa máy tính và điện thoại mà không cần tài khoản.
+      </p>
+
+      <div class="card stack-sm" style="background: var(--surface-alt);">
+        <h3>1. Lấy mã từ thiết bị này</h3>
+        <button type="button" id="gen-sync-code-btn" class="btn btn-primary">Sinh mã đồng bộ 6 ký tự</button>
+        <div id="generated-code-box" hidden style="text-align: center; padding-top: 6px;">
+          <p class="mono" id="generated-code-text" style="font-size: 1.75rem; font-weight: 700; letter-spacing: 0.25em;"></p>
+          <p id="generated-code-exp" class="text-muted" style="font-size: 0.8rem;"></p>
+        </div>
+      </div>
+
+      <form id="claim-sync-form" class="card stack-sm" style="background: var(--surface-alt);">
+        <h3>2. Nhập mã từ thiết bị khác</h3>
+        <div class="row">
+          <label class="sr-only" for="claim-code-input">Mã đồng bộ 6 ký tự</label>
+          <input id="claim-code-input" class="input mono" maxlength="6" placeholder="VD: K9M2PX" style="flex: 1; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700;">
+          <button type="submit" class="btn btn-ok">Nhận dữ liệu</button>
+        </div>
+        <p id="claim-status-msg" style="font-size: 0.875rem;" role="status" hidden></p>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="../shared-ui/ambient-audio-bar.js"></script>
+  <script type="module" src="./study.js"></script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB v2 — Cổng Luyện Đề Cương & Thi Trực Tuyến Lớp 12</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <style>
+    .portal-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-5);
+      align-items: start;
+    }
+    @media (min-width: 960px) {
+      .portal-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    }
+    .subject-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-3);
+    }
+    @media (min-width: 560px) {
+      .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .subject-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      padding: var(--sp-4);
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+    }
+    .subject-card:hover { border-color: var(--primary); background: var(--surface-alt); }
+    .code-input {
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-align: center;
+      text-transform: uppercase;
+      min-height: 54px;
+    }
+    .combo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-2);
+    }
+    .combo-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      min-height: 44px;
+      padding: var(--sp-2) var(--sp-3);
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+    .combo-chip[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2</div>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-badge">HUB v2</span>
+        <span>Ôn Thi THPT 12</span>
+      </a>
+      <div class="toolbar-group">
+        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
+        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
+        <a class="btn" href="../web-studio/index.html" id="nav-studio-link">Studio</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container stack">
+    <div class="row-between">
+      <div class="stack-sm">
+        <h1>Không gian ôn thi lớp 12</h1>
+        <p class="text-muted">Chọn môn để luyện đề cương hoặc nhập mã 6 ký tự vào phòng thi trực tuyến.</p>
+      </div>
+      <ambient-audio-bar></ambient-audio-bar>
+    </div>
+
+    <div id="portal-alert" role="status" aria-live="polite" hidden></div>
+
+    <div class="portal-grid">
+      <!-- PHÂN KHU 1: LUYỆN ĐỀ CƯƠNG -->
+      <section class="card stack" aria-labelledby="study-zone-title">
+        <div class="row-between">
+          <div class="row" style="gap: 8px;">
+            <span id="icon-study"></span>
+            <h2 id="study-zone-title">Luyện Đề Cương</h2>
+          </div>
+          <div class="row" style="gap: 8px;">
+            <span id="total-debt-badge" class="badge badge-warn">Đang tải...</span>
+            <button type="button" id="edit-combo-btn" class="btn" style="min-height: 38px; padding: 0 12px; font-size: 0.85rem;">
+              Tổ hợp 4 môn
+            </button>
+          </div>
+        </div>
+
+        <div id="subjects-container" class="subject-grid" aria-busy="true">
+          <div class="skeleton"></div>
+          <div class="skeleton"></div>
+        </div>
+
+        <p id="hidden-empty-note" class="text-muted" style="font-size: 0.85rem;" hidden></p>
+
+        <div class="row-between" style="border-top: 1px solid var(--border); padding-top: var(--sp-3);">
+          <a class="btn btn-primary" href="../web-study/index.html?mode=practice&debt=1" id="clear-debt-cta">
+            Dọn sổ nợ câu sai
+          </a>
+          <a class="btn btn-ghost" href="../web-study/index.html">Mở trang Luyện Đề Cương →</a>
+        </div>
+      </section>
+
+      <!-- PHÂN KHU 2: VÀO PHÒNG THI TRỰC TUYẾN -->
+      <section class="card stack" aria-labelledby="exam-zone-title">
+        <div class="row" style="gap: 8px;">
+          <span id="icon-exam"></span>
+          <h2 id="exam-zone-title">Vào Phòng Thi Trực Tuyến</h2>
+        </div>
+        <p class="text-muted">
+          Phòng thi cô lập hoàn toàn, đồng hồ theo giờ máy chủ, chấm tự động đủ 3 phần THPT mới. Không cần đăng nhập.
+        </p>
+
+        <form id="join-room-form" class="stack" novalidate>
+          <div class="stack-sm">
+            <label for="room-code-input" style="font-weight: 600;">Mã phòng thi (6 ký tự)</label>
+            <input
+              id="room-code-input"
+              name="code"
+              class="input code-input"
+              type="text"
+              maxlength="6"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="VD: A7K9P2"
+              aria-describedby="room-code-error"
+              required
+            >
+            <p id="room-code-error" class="text-muted" style="font-size: 0.85rem; color: var(--danger);" role="alert" hidden></p>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            Vào phòng thi ngay
+          </button>
+        </form>
+
+        <div class="callout" style="font-size: 0.875rem;">
+          <strong>Lưu ý thi thật:</strong> Hệ thống đếm số lần rời tab và khóa nộp bài sau khi hết giờ máy chủ (trễ mạng tối đa 5 giây).
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL CHỌN TỔ HỢP 4 MÔN TRỌNG TÂM -->
+  <dialog id="combo-dialog" class="hub-dialog" aria-labelledby="combo-dialog-title">
+    <form method="dialog" class="stack" style="padding: var(--sp-5);" id="combo-form">
+      <div class="row-between">
+        <h2 id="combo-dialog-title">Chọn Tổ hợp 4 môn trọng tâm</h2>
+        <span id="combo-counter" class="badge badge-primary">0 / 4 môn</span>
+      </div>
+      <p class="text-muted" style="font-size: 0.9rem;">
+        Chọn đúng 4 môn thi tốt nghiệp của bạn để ghim lên trang chính (các môn chưa có dữ liệu sẽ tự động ẩn cho đến khi được xuất bản).
+      </p>
+      <div id="combo-list" class="combo-grid"></div>
+      <p id="combo-error" style="color: var(--danger); font-size: 0.875rem;" role="alert" hidden></p>
+      <div class="row-between" style="padding-top: var(--sp-2);">
+        <button type="button" id="combo-cancel-btn" class="btn btn-ghost">Để sau</button>
+        <button type="submit" id="combo-save-btn" class="btn btn-primary" disabled>Lưu 4 môn trọng tâm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="../shared-ui/ambient-audio-bar.js"></script>
+  <script type="module" src="./portal.js"></script>
+</body>
+</html>
