@@ -31,14 +31,22 @@ const state = {
   pageSize: 20,
   cramMode: false,
   debtOnly: params.get("debt") === "1",
+  shuffleQuestions: false,
+  shuffleOptions: false,
+  retryWrongOnly: false,
   subjects: [],
   items: [],
+  practiceDeck: [],
   total: 0,
   chapters: [],
   wrongMap: new Map(), // question_id -> WrongBankItem
+  sessionResults: new Map(), // question_id -> "right" | "wrong"
   practiceIndex: 0,
   practiceInput: { mcq: null, tf4: [null, null, null, null], short: "" },
   practiceFeedback: null,
+  tocOpen: false,
+  pendingScrollNum: null,
+  highlightedNum: null,
 };
 
 const el = {
@@ -47,8 +55,20 @@ const el = {
   typeSelect: document.getElementById("type-select"),
   searchInput: document.getElementById("search-input"),
   cramToggle: document.getElementById("cram-toggle"),
+  practiceControls: document.getElementById("practice-controls"),
+  restartBtn: document.getElementById("restart-practice-btn"),
+  shuffleQBtn: document.getElementById("shuffle-q-btn"),
+  shuffleOptBtn: document.getElementById("shuffle-opt-btn"),
+  retryWrongBtn: document.getElementById("retry-wrong-btn"),
+  sessionWrongCount: document.getElementById("session-wrong-count"),
+  sessionStatsBadge: document.getElementById("session-stats-badge"),
   debtToggle: document.getElementById("debt-only-toggle"),
   debtCount: document.getElementById("debt-count-label"),
+  tocToggleBtn: document.getElementById("toc-toggle-btn"),
+  tocTotalLabel: document.getElementById("toc-total-label"),
+  tocGrid: document.getElementById("toc-grid"),
+  jumpForm: document.getElementById("jump-form"),
+  jumpNumInput: document.getElementById("jump-num-input"),
   resultMeta: document.getElementById("result-meta"),
   alert: document.getElementById("study-alert"),
   readView: document.getElementById("read-view"),
@@ -92,12 +112,144 @@ function checkShortAnswer(raw, accepted, tol = 0) {
   });
 }
 
+function shuffleArray(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function prepareDeckQuestion(q, shuffleOptions) {
+  if (!shuffleOptions) return q;
+  if (q.question_type === "part1_mcq" && Array.isArray(q.options) && q.options.length > 1) {
+    const perm = shuffleArray(q.options.map((_, i) => i));
+    return {
+      ...q,
+      options: perm.map((i) => q.options[i]),
+      correct_index: perm.indexOf(q.correct_index),
+    };
+  }
+  if (q.question_type === "part2_tf4" && Array.isArray(q.statements) && q.statements.length > 1) {
+    const perm = shuffleArray(q.statements.map((_, i) => i));
+    return {
+      ...q,
+      statements: perm.map((i) => q.statements[i]),
+      correct_flags: perm.map((i) => Boolean(q.correct_flags[i])),
+    };
+  }
+  return q;
+}
+
+function rebuildPracticeDeck() {
+  let pool = state.items;
+  if (state.debtOnly) {
+    pool = pool.filter((q) => {
+      const w = state.wrongMap.get(q.id);
+      return w && !w.mastered;
+    });
+  }
+  if (state.retryWrongOnly) {
+    pool = pool.filter((q) => state.sessionResults.get(q.id) === "wrong");
+  }
+  if (state.shuffleQuestions) pool = shuffleArray(pool);
+  state.practiceDeck = pool.map((q) => prepareDeckQuestion(q, state.shuffleOptions));
+  if (state.practiceIndex >= state.practiceDeck.length) state.practiceIndex = 0;
+}
+
 function getPracticePool() {
-  if (!state.debtOnly) return state.items;
-  return state.items.filter((q) => {
-    const w = state.wrongMap.get(q.id);
-    return w && !w.mastered;
-  });
+  return state.practiceDeck;
+}
+
+function getSessionStats() {
+  let right = 0;
+  let wrong = 0;
+  for (const status of state.sessionResults.values()) {
+    if (status === "right") right++;
+    else if (status === "wrong") wrong++;
+  }
+  return { right, wrong };
+}
+
+function renderToc() {
+  const isRead = state.mode === "read";
+  const count = isRead ? state.total : state.practiceDeck.length;
+  el.tocTotalLabel.textContent = `${count} câu`;
+  el.jumpNumInput.max = String(Math.max(1, count));
+  el.tocGrid.hidden = !state.tocOpen;
+  el.tocToggleBtn.setAttribute("aria-expanded", String(state.tocOpen));
+  if (!state.tocOpen) return;
+
+  if (!count) {
+    el.tocGrid.innerHTML = `<span class="text-muted" style="grid-column: 1 / -1; font-size: 0.85rem;">Không có câu nào trong danh sách hiện tại.</span>`;
+    return;
+  }
+
+  const readMap = new Map();
+  if (isRead) {
+    const startIdx = (state.page - 1) * state.pageSize;
+    state.items.forEach((q, idx) => readMap.set(startIdx + idx + 1, q));
+  }
+
+  const btns = [];
+  for (let i = 1; i <= count; i++) {
+    const q = isRead ? readMap.get(i) : state.practiceDeck[i - 1];
+    const cls = ["toc-btn"];
+    if (isRead) {
+      if (state.highlightedNum === i) cls.push("is-current");
+    } else if (i - 1 === state.practiceIndex) {
+      cls.push("is-current");
+    }
+    const res = q ? state.sessionResults.get(q.id) : null;
+    if (res === "right") cls.push("is-right");
+    else if (res === "wrong") cls.push("is-wrong");
+    const debt = q ? state.wrongMap.get(q.id) : null;
+    if (debt && !debt.mastered) cls.push("is-debt");
+    const title = q?.chapter_tag ? `Câu ${i} · ${escapeHtml(q.chapter_tag)}` : `Đến câu ${i}`;
+    btns.push(`<button type="button" class="${cls.join(" ")}" data-toc-num="${i}" title="${title}">${i}</button>`);
+  }
+  el.tocGrid.innerHTML = btns.join("");
+}
+
+function updateStudySummaryUI() {
+  const { right, wrong } = getSessionStats();
+  el.sessionWrongCount.textContent = String(wrong);
+  el.retryWrongBtn.disabled = wrong === 0 && !state.retryWrongOnly;
+  el.retryWrongBtn.setAttribute("aria-pressed", String(state.retryWrongOnly));
+  el.shuffleQBtn.setAttribute("aria-checked", String(state.shuffleQuestions));
+  el.shuffleOptBtn.setAttribute("aria-checked", String(state.shuffleOptions));
+  el.debtToggle.setAttribute("aria-pressed", String(state.debtOnly));
+  el.sessionStatsBadge.hidden = state.mode === "read" || (right === 0 && wrong === 0);
+  el.sessionStatsBadge.textContent = `Đúng ${right} · Sai ${wrong}`;
+  renderToc();
+}
+
+async function jumpToQuestionNumber(num) {
+  const n = Number(num);
+  const max = state.mode === "read" ? state.total : state.practiceDeck.length;
+  if (!Number.isInteger(n) || n < 1 || n > max) {
+    showAlert(max > 0 ? `Vui lòng nhập số câu từ 1 đến ${max}.` : "Chưa có câu hỏi để chuyển tới.", "warn");
+    return;
+  }
+  showAlert("");
+  if (state.mode === "practice") {
+    state.practiceIndex = n - 1;
+    resetPracticeInput();
+    await renderPracticeMode(true);
+    el.practiceView.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+
+  state.highlightedNum = n;
+  state.pendingScrollNum = n;
+  const targetPage = Math.floor((n - 1) / state.pageSize) + 1;
+  if (state.page !== targetPage) {
+    state.page = targetPage;
+    await fetchQuestions();
+  } else {
+    await renderReadMode();
+  }
 }
 
 function showAlert(msg, tone = "danger") {
@@ -114,16 +266,25 @@ function updateDebtBadge() {
   el.debtCount.textContent = String(count);
 }
 
+function restartPracticeSession() {
+  state.sessionResults.clear();
+  state.retryWrongOnly = false;
+  state.practiceIndex = 0;
+  resetPracticeInput();
+  rebuildPracticeDeck();
+  renderPracticeMode(true);
+}
+
 function syncModeUI() {
   const isRead = state.mode === "read";
   document.getElementById("tab-read").setAttribute("aria-selected", String(isRead));
   document.getElementById("tab-practice").setAttribute("aria-selected", String(!isRead));
   el.cramToggle.hidden = !isRead;
-  el.debtToggle.hidden = isRead;
-  el.debtToggle.setAttribute("aria-pressed", String(state.debtOnly));
+  el.practiceControls.hidden = isRead;
   el.readView.hidden = !isRead;
   el.practiceView.hidden = isRead;
   el.pagination.hidden = !isRead || state.total <= state.pageSize;
+  updateStudySummaryUI();
 }
 
 async function renderReadMode() {
@@ -174,8 +335,9 @@ async function renderReadMode() {
         ? `<p class="text-muted" style="font-size: 0.9rem;"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</p>`
         : "";
 
+      const isHighlighted = state.highlightedNum === globalNum;
       return `
-        <article class="card stack-sm study-card">
+        <article class="card stack-sm study-card ${isHighlighted ? "is-jump-highlight" : ""}" data-q-num="${globalNum}">
           <div class="row-between">
             <div class="row" style="gap: 8px;">
               <span class="badge badge-primary">Câu ${globalNum}</span>
@@ -205,6 +367,13 @@ async function renderReadMode() {
   el.readView.querySelectorAll("article").forEach((card, i) => {
     if (i < 6) animateReveal(card, i * 0.03);
   });
+
+  if (state.pendingScrollNum !== null) {
+    const targetCard = el.readView.querySelector(`[data-q-num="${state.pendingScrollNum}"]`);
+    state.pendingScrollNum = null;
+    if (targetCard) targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  updateStudySummaryUI();
 }
 
 function resetPracticeInput() {
@@ -213,15 +382,22 @@ function resetPracticeInput() {
 }
 
 async function renderPracticeMode(flip = false) {
+  updateStudySummaryUI();
   const pool = getPracticePool();
   if (!pool.length) {
+    const emptyMsg = state.retryWrongOnly
+      ? "Chưa có câu làm sai nào trong phiên này."
+      : state.debtOnly
+        ? "Chúc mừng! Bạn đã dọn sạch Sổ nợ câu sai của môn này."
+        : "Chưa có câu hỏi để luyện trong bộ lọc này.";
     el.practiceView.innerHTML = `
-      <div class="card empty-state">
-        <p style="font-weight: 700; color: var(--text);">
-          ${state.debtOnly ? "Chúc mừng! Bạn đã dọn sạch Sổ nợ câu sai của môn này." : "Chưa có câu hỏi để luyện trong bộ lọc này."}
-        </p>
+      <div class="card empty-state stack-sm">
+        <p style="font-weight: 700; color: var(--text);">${emptyMsg}</p>
+        ${state.retryWrongOnly ? `<div><button type="button" id="empty-restart-btn" class="btn btn-primary">Làm lại từ đầu</button></div>` : ""}
       </div>
     `;
+    const emptyRestart = document.getElementById("empty-restart-btn");
+    if (emptyRestart) emptyRestart.addEventListener("click", restartPracticeSession);
     return;
   }
 
@@ -292,6 +468,20 @@ async function renderPracticeMode(flip = false) {
     `;
   }
 
+  const { right, wrong } = getSessionStats();
+  const roundDone = fb && state.practiceIndex === pool.length - 1;
+  const finishBoxHtml = roundDone
+    ? `
+      <div class="callout stack-sm">
+        <strong>Đã đến câu cuối (${pool.length} câu) — Đúng ${right} · Sai ${wrong}</strong>
+        <div class="row" style="gap: 8px;">
+          ${wrong > 0 ? `<button type="button" class="btn btn-primary" id="finish-retry-wrong-btn">Làm lại câu sai (${wrong})</button>` : ""}
+          <button type="button" class="btn" id="finish-restart-btn">Làm lại từ đầu</button>
+        </div>
+      </div>
+    `
+    : "";
+
   el.practiceView.innerHTML = `
     <article id="practice-card" class="card stack">
       <div class="row-between">
@@ -304,6 +494,7 @@ async function renderPracticeMode(flip = false) {
       <div class="stack-sm">${renderPromptHtml(q.prompt, q.media_assets)}</div>
       ${interactiveHtml}
       ${feedbackHtml}
+      ${finishBoxHtml}
       <div class="row-between" style="border-top: 1px solid var(--border); padding-top: var(--sp-3);">
         <button type="button" class="btn" id="practice-prev-btn" ${state.practiceIndex === 0 ? "disabled" : ""}>← Câu trước</button>
         ${
@@ -361,6 +552,20 @@ async function renderPracticeMode(flip = false) {
   if (checkBtn) {
     checkBtn.addEventListener("click", () => handleCheckPractice(q));
   }
+  const finishRetryWrong = document.getElementById("finish-retry-wrong-btn");
+  if (finishRetryWrong) {
+    finishRetryWrong.addEventListener("click", () => {
+      state.retryWrongOnly = true;
+      state.practiceIndex = 0;
+      resetPracticeInput();
+      rebuildPracticeDeck();
+      renderPracticeMode(true);
+    });
+  }
+  const finishRestart = document.getElementById("finish-restart-btn");
+  if (finishRestart) {
+    finishRestart.addEventListener("click", restartPracticeSession);
+  }
 }
 
 async function handleCheckPractice(q) {
@@ -410,6 +615,7 @@ async function handleCheckPractice(q) {
     streakNote = "Không đồng bộ được tiến độ với máy chủ lúc này.";
   }
 
+  state.sessionResults.set(q.id, isCorrect ? "right" : "wrong");
   state.practiceFeedback = { isCorrect, headline, streakNote };
   renderPracticeMode(false);
 }
@@ -448,6 +654,7 @@ async function fetchQuestions() {
     el.resultMeta.textContent = `${state.total} câu hỏi`;
     state.practiceIndex = 0;
     resetPracticeInput();
+    rebuildPracticeDeck();
     syncModeUI();
     if (state.mode === "read") await renderReadMode();
     else await renderPracticeMode(false);
@@ -478,26 +685,38 @@ function bindEvents() {
     state.subjectSlug = el.subjectSelect.value;
     state.chapter = "";
     state.page = 1;
+    state.sessionResults.clear();
+    state.retryWrongOnly = false;
+    state.highlightedNum = null;
     updateDebtBadge();
     fetchQuestions();
   });
   el.chapterSelect.addEventListener("change", () => {
     state.chapter = el.chapterSelect.value;
     state.page = 1;
+    state.highlightedNum = null;
     fetchQuestions();
   });
   el.typeSelect.addEventListener("change", () => {
     state.questionType = el.typeSelect.value;
     state.page = 1;
+    state.highlightedNum = null;
     fetchQuestions();
   });
 
   let searchTimer = null;
   el.searchInput.addEventListener("input", () => {
     clearTimeout(searchTimer);
+    const val = el.searchInput.value.trim();
+    const jumpMatch = val.match(/^(?:#|câu\s+)(\d+)$/i);
+    if (jumpMatch) {
+      jumpToQuestionNumber(Number(jumpMatch[1]));
+      return;
+    }
     searchTimer = setTimeout(() => {
       state.q = el.searchInput.value;
       state.page = 1;
+      state.highlightedNum = null;
       fetchQuestions();
     }, 220);
   });
@@ -508,12 +727,52 @@ function bindEvents() {
     renderReadMode();
   });
 
-  el.debtToggle.addEventListener("click", () => {
-    state.debtOnly = !state.debtOnly;
-    el.debtToggle.setAttribute("aria-pressed", String(state.debtOnly));
+  el.restartBtn.addEventListener("click", restartPracticeSession);
+
+  el.shuffleQBtn.addEventListener("click", () => {
+    state.shuffleQuestions = !state.shuffleQuestions;
     state.practiceIndex = 0;
     resetPracticeInput();
+    rebuildPracticeDeck();
     renderPracticeMode(true);
+  });
+
+  el.shuffleOptBtn.addEventListener("click", () => {
+    state.shuffleOptions = !state.shuffleOptions;
+    resetPracticeInput();
+    rebuildPracticeDeck();
+    renderPracticeMode(false);
+  });
+
+  el.retryWrongBtn.addEventListener("click", () => {
+    state.retryWrongOnly = !state.retryWrongOnly;
+    state.practiceIndex = 0;
+    resetPracticeInput();
+    rebuildPracticeDeck();
+    renderPracticeMode(true);
+  });
+
+  el.debtToggle.addEventListener("click", () => {
+    state.debtOnly = !state.debtOnly;
+    state.practiceIndex = 0;
+    resetPracticeInput();
+    rebuildPracticeDeck();
+    renderPracticeMode(true);
+  });
+
+  el.tocToggleBtn.addEventListener("click", () => {
+    state.tocOpen = !state.tocOpen;
+    renderToc();
+  });
+
+  el.tocGrid.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-toc-num]");
+    if (btn) jumpToQuestionNumber(Number(btn.dataset.tocNum));
+  });
+
+  el.jumpForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    jumpToQuestionNumber(el.jumpNumInput.value);
   });
 
   el.prevPage.addEventListener("click", () => {
