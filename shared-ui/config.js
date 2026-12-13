@@ -3,10 +3,13 @@
  * Contains ONLY public URLs. Never place secrets, service keys, or exam answers here.
  */
 const runtimeOverride = (typeof window !== "undefined" && window.__HUB_CONFIG__) || {};
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost");
 
 export const API_BASE_URL = (
   runtimeOverride.API_BASE_URL ||
-  "http://127.0.0.1:8000"
+  (isLocalHost ? "http://127.0.0.1:8000" : "https://hub1-zeta.vercel.app")
 ).replace(/\/+$/, "");
 
 export const STORAGE_CDN_URL = (
