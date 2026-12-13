@@ -53,3 +53,10 @@ CREATE INDEX IF NOT EXISTS idx_exam_rooms_subject_status
 
 CREATE INDEX IF NOT EXISTS idx_exam_attempts_room_student
     ON exam.attempts (room_id, student_id);
+
+CREATE INDEX IF NOT EXISTS idx_exam_attempts_room_graded
+    ON exam.attempts (room_id, status)
+    WHERE status = 'graded';
+
+CREATE INDEX IF NOT EXISTS idx_exam_submissions_room_id
+    ON exam.submissions (room_id);

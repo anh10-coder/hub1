@@ -2,6 +2,21 @@
 -- Rule: ZERO foreign keys referencing `exam` or `progress` schemas.
 
 CREATE SCHEMA IF NOT EXISTS content;
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+
+CREATE OR REPLACE FUNCTION content.fold_vietnamese(input TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+STRICT
+AS $$
+    SELECT lower(translate(
+        input,
+        'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵÁÀẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÉÈẺẼẸÊẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÚÙỦŨỤƯỨỪỬỮỰÝỲỶỸỴ',
+        'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyaaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy'
+    ));
+$$;
 
 CREATE TABLE IF NOT EXISTS content.subjects (
     id          TEXT PRIMARY KEY,
@@ -37,5 +52,14 @@ CREATE TABLE IF NOT EXISTS content.questions (
 CREATE INDEX IF NOT EXISTS idx_content_questions_subject_chapter
     ON content.questions (subject_id, chapter_tag);
 
+CREATE INDEX IF NOT EXISTS idx_content_questions_published_subject
+    ON content.questions (subject_id, id)
+    WHERE is_published = TRUE;
+
 CREATE INDEX IF NOT EXISTS idx_content_questions_type
     ON content.questions (question_type);
+
+CREATE INDEX IF NOT EXISTS idx_content_questions_search_trgm
+    ON content.questions
+    USING GIN (content.fold_vietnamese(prompt || ' ' || chapter_tag || ' ' || core_point) public.gin_trgm_ops)
+    WHERE is_published = TRUE;

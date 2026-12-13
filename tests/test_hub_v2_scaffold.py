@@ -284,11 +284,13 @@ def test_api_cors_restricts_origins() -> None:
         "/api/health",
         headers={
             "Origin": "http://127.0.0.1:5500",
-            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type, X-Admin-Secret",
         },
     )
     assert allowed.status_code == 200
     assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5500"
+    assert "x-admin-secret" in (allowed.headers.get("access-control-allow-headers") or "").lower()
 
     blocked = client.options(
         "/api/health",
@@ -298,6 +300,20 @@ def test_api_cors_restricts_origins() -> None:
         },
     )
     assert blocked.headers.get("access-control-allow-origin") is None
+
+
+def test_api_rate_limit_blocks_excess_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    import api.index as gw
+
+    gw._RATE_BUCKETS.clear()
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    for _ in range(15):
+        # Use /api/progress/claim-code (cap=15/min); validation fails fast with 422 before DB
+        r = client.post("/api/progress/claim-code", json={})
+        assert r.status_code == 422
+    limited = client.post("/api/progress/claim-code", json={})
+    assert limited.status_code == 429
+    gw._RATE_BUCKETS.clear()
 
 
 def test_frontend_apps_hygiene_and_web_exam_isolation() -> None:

@@ -659,9 +659,11 @@ def test_leaderboard_caps_top_wrong_questions_at_five() -> None:
         room_code="ABC123",
         title="Test",
         subject_id="dia12",
+        room_status="closed",
         snapshot=snapshot,
         graded_attempts=graded_attempts,
     )
+    assert lb.room_status == "closed"
     assert [e.student_name for e in lb.leaderboard] == ["HS2", "HS1"]
     assert len(lb.top_wrong_questions) == 5
     assert all(item.question_id != "q-7" for item in lb.top_wrong_questions)

@@ -552,7 +552,7 @@ def _get_leaderboard_db(code: str) -> RoomLeaderboardResponse:
     with get_connection("exam") as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
-            SELECT id, code, title, subject_id, questions_snapshot
+            SELECT id, code, title, subject_id, status, questions_snapshot
             FROM exam.rooms
             WHERE code = %s
             """,
@@ -577,7 +577,8 @@ def _get_leaderboard_db(code: str) -> RoomLeaderboardResponse:
         room_code=str(room["code"]),
         title=str(room["title"]),
         subject_id=str(room["subject_id"]),
-        snapshot=[QuestionFullForStudy.model_validate(q) for q in room["questions_snapshot"]],
+        room_status=room["status"],  # type: ignore[arg-type]
+        snapshot=list(room["questions_snapshot"] or []),
         graded_attempts=attempts,
     )
 
@@ -587,8 +588,9 @@ def build_room_leaderboard(
     room_code: str,
     title: str,
     subject_id: str,
-    snapshot: list[QuestionFullForStudy],
+    snapshot: list[QuestionFullForStudy | dict[str, object]],
     graded_attempts: list[dict[str, object]],
+    room_status: str = "open",
 ) -> RoomLeaderboardResponse:
     """Pure aggregation for class ranking + Top 5 most-missed questions (zero answer leak)."""
     ranked_rows: list[tuple[float, int, datetime, dict[str, object]]] = []
@@ -622,19 +624,30 @@ def build_room_leaderboard(
         for idx, (score_val, duration, submitted, att) in enumerate(ranked_rows)
     ]
 
-    q_by_id = {q.id: q for q in snapshot}
+    q_meta_by_id: dict[str, tuple[object, str, str]] = {}
+    for item in snapshot:
+        if isinstance(item, dict):
+            q_meta_by_id[str(item["id"])] = (
+                item["question_type"],
+                str(item["chapter_tag"]),
+                str(item["prompt"]),
+            )
+        else:
+            q_meta_by_id[item.id] = (item.question_type, item.chapter_tag, item.prompt)
+
     wrong_candidates: list[TopWrongQuestion] = []
     for qid, w_count in wrong_tally.items():
-        q = q_by_id.get(qid)
-        if q is None or w_count < 1:
+        meta = q_meta_by_id.get(qid)
+        if meta is None or w_count < 1:
             continue
+        q_type, q_chapter, q_prompt = meta
         attempts_count = max(1, seen_tally.get(qid, w_count))
         wrong_candidates.append(
             TopWrongQuestion(
                 question_id=qid,
-                question_type=q.question_type,
-                chapter_tag=q.chapter_tag,
-                prompt=q.prompt,
+                question_type=q_type,  # type: ignore[arg-type]
+                chapter_tag=q_chapter,
+                prompt=q_prompt,
                 wrong_count=w_count,
                 attempt_count=attempts_count,
                 wrong_rate=round(w_count / attempts_count, 4),
@@ -646,6 +659,7 @@ def build_room_leaderboard(
         room_code=room_code,
         title=title,
         subject_id=subject_id,
+        room_status=room_status,  # type: ignore[arg-type]
         poll_interval_seconds=POLL_INTERVAL_SECONDS,
         total_submitted=len(leaderboard),
         leaderboard=leaderboard,

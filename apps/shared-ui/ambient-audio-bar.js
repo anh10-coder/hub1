@@ -11,7 +11,6 @@ const SOURCES = [
   { id: "off", label: "Tắt âm thanh", kind: "off" },
   { id: "rain", label: "Tiếng mưa dịu (Web Audio)", kind: "rain" },
   { id: "brown", label: "Brown Noise tập trung", kind: "brown" },
-  { id: "cdn-lofi", label: "Lofi Study (ambient-media)", kind: "cdn", key: "music/lofi-study.mp3" },
   { id: "cdn-storm", label: "Sóng biển (ambient-media)", kind: "cdn", key: "videos/sea-storm.mp4" },
 ];
 
@@ -127,6 +126,7 @@ class AmbientAudioBar extends HTMLElement {
   _startCdn(key) {
     const url = `${STORAGE_CDN_URL}/ambient-media/${key}`;
     const audio = new Audio(url);
+    audio.preload = "none";
     audio.loop = true;
     audio.crossOrigin = "anonymous";
     audio.volume = this._volume;

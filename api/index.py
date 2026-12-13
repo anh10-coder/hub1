@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -47,8 +50,38 @@ app.add_middleware(
     allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Secret"],
 )
+
+# shortcut: V1 in-memory per-instance sliding-window rate limiter on Vercel Serverless;
+# move to Upstash Redis or Vercel WAF custom rate-limit rules when scaling across regions.
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_RATE_WINDOW_SECONDS = 60.0
+_RATE_LIMIT_RULES: tuple[tuple[str, int], ...] = (
+    ("/api/admin/", 30),
+    ("/api/progress/claim-code", 15),
+    ("/api/progress/transfer-code", 20),
+    ("/api/rooms/", 60),
+    ("/api/attempts/", 60),
+)
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "false" or request.method == "OPTIONS":
+        return await call_next(request)
+    path = request.url.path
+    limit = next((cap for prefix, cap in _RATE_LIMIT_RULES if path.startswith(prefix)), 120)
+    client_ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "local")).split(",")[0].strip()
+    bucket_key = f"{client_ip}:{path.split('/')[2] if path.count('/') >= 2 else 'root'}"
+    now = time.monotonic()
+    q = _RATE_BUCKETS[bucket_key]
+    while q and now - q[0] > _RATE_WINDOW_SECONDS:
+        q.popleft()
+    if len(q) >= limit:
+        return JSONResponse(status_code=429, content={"detail": "Quá nhiều yêu cầu, vui lòng thử lại sau giây lát."})
+    q.append(now)
+    return await call_next(request)
 
 # shortcut: V1 free tier mounts all 5 service routers into a single FastAPI gateway on Vercel;
 # split each svc_* into its own deployment or Vercel Service when traffic/team boundaries require it.

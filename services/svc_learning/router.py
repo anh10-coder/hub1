@@ -131,20 +131,27 @@ def _list_wrong_bank_db(
 
 
 def _record_outcomes_db(req: RecordOutcomesRequest, now: datetime) -> list[WrongBankItem]:
+    question_ids = list(dict.fromkeys(o.question_id for o in req.outcomes))
     updated: list[WrongBankItem] = []
+    upsert_rows: list[tuple[object, ...]] = []
+
     with get_connection("progress") as conn, conn.cursor(row_factory=dict_row) as cur:
+        # Batch fetch in 1 roundtrip instead of N SELECT queries per submission.
+        cur.execute(
+            """
+            SELECT id, student_id, subject_id, question_id, chapter_tag,
+                   wrong_count, consecutive_correct, mastered, last_wrong_at, next_review_at
+            FROM progress.wrong_bank
+            WHERE student_id = %s AND question_id = ANY(%s)
+            """,
+            (req.device_session_id, question_ids),
+        )
+        existing_by_qid = {
+            str(r["question_id"]): WrongBankItem.model_validate(r) for r in cur.fetchall()
+        }
+
         for outcome in req.outcomes:
-            cur.execute(
-                """
-                SELECT id, student_id, subject_id, question_id, chapter_tag,
-                       wrong_count, consecutive_correct, mastered, last_wrong_at, next_review_at
-                FROM progress.wrong_bank
-                WHERE student_id = %s AND question_id = %s
-                """,
-                (req.device_session_id, outcome.question_id),
-            )
-            row = cur.fetchone()
-            existing = WrongBankItem.model_validate(row) if row else None
+            existing = existing_by_qid.get(outcome.question_id)
             next_item = apply_outcome_to_wrong_item(
                 existing,
                 student_id=req.device_session_id,
@@ -153,20 +160,8 @@ def _record_outcomes_db(req: RecordOutcomesRequest, now: datetime) -> list[Wrong
                 now=now,
             )
             if next_item is not None and next_item != existing:
-                cur.execute(
-                    """
-                    INSERT INTO progress.wrong_bank (
-                        id, student_id, subject_id, question_id, chapter_tag,
-                        wrong_count, consecutive_correct, mastered, last_wrong_at, next_review_at
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (student_id, question_id) DO UPDATE SET
-                        chapter_tag = EXCLUDED.chapter_tag,
-                        wrong_count = EXCLUDED.wrong_count,
-                        consecutive_correct = EXCLUDED.consecutive_correct,
-                        mastered = EXCLUDED.mastered,
-                        last_wrong_at = EXCLUDED.last_wrong_at
-                    """,
+                existing_by_qid[outcome.question_id] = next_item
+                upsert_rows.append(
                     (
                         next_item.id,
                         next_item.student_id,
@@ -178,10 +173,28 @@ def _record_outcomes_db(req: RecordOutcomesRequest, now: datetime) -> list[Wrong
                         next_item.mastered,
                         next_item.last_wrong_at,
                         next_item.next_review_at,
-                    ),
+                    )
                 )
             if next_item is not None:
                 updated.append(next_item)
+
+        if upsert_rows:
+            cur.executemany(
+                """
+                INSERT INTO progress.wrong_bank (
+                    id, student_id, subject_id, question_id, chapter_tag,
+                    wrong_count, consecutive_correct, mastered, last_wrong_at, next_review_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (student_id, question_id) DO UPDATE SET
+                    chapter_tag = EXCLUDED.chapter_tag,
+                    wrong_count = EXCLUDED.wrong_count,
+                    consecutive_correct = EXCLUDED.consecutive_correct,
+                    mastered = EXCLUDED.mastered,
+                    last_wrong_at = EXCLUDED.last_wrong_at
+                """,
+                upsert_rows,
+            )
         conn.commit()
     return updated
 

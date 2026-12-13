@@ -213,6 +213,7 @@ class RoomLeaderboardResponse(BaseModel):
     room_code: str
     title: str
     subject_id: str
+    room_status: ExamRoomStatus = "open"
     poll_interval_seconds: int = Field(ge=1)
     total_submitted: int = Field(ge=0)
     leaderboard: list[LeaderboardEntry] = Field(default_factory=list)

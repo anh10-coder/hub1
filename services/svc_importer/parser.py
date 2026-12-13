@@ -11,11 +11,7 @@ import re
 import uuid
 from io import BytesIO
 
-from docx import Document
-from docx.table import Table
-from docx.text.paragraph import Paragraph
 from pydantic import ValidationError
-from pypdf import PdfReader
 
 from contracts.hub_contracts import (
     ImportLineError,
@@ -51,6 +47,11 @@ def extract_numbered_lines_from_bytes(filename: str, data: bytes) -> list[tuple[
         return [(idx + 1, line) for idx, line in enumerate(text.splitlines())]
 
     if lower.endswith(".docx"):
+        # Lazy import avoids loading lxml/python-docx on exam/study cold starts on Vercel.
+        from docx import Document
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+
         doc = Document(BytesIO(data))
         out: list[tuple[int, str]] = []
         line_no = 0
@@ -66,6 +67,9 @@ def extract_numbered_lines_from_bytes(filename: str, data: bytes) -> list[tuple[
         return out
 
     if lower.endswith(".pdf"):
+        # Lazy import avoids loading pypdf on non-importer Vercel requests.
+        from pypdf import PdfReader
+
         reader = PdfReader(BytesIO(data))
         out = []
         line_no = 0

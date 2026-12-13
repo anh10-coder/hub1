@@ -19,6 +19,7 @@ import { animateCardFlip, animateReveal } from "../shared-ui/motion.js";
 
 const deviceId = getDeviceSessionId();
 const params = new URLSearchParams(window.location.search);
+const queryCache = new Map();
 
 const state = {
   mode: params.get("mode") === "practice" ? "practice" : "read",
@@ -174,7 +175,7 @@ async function renderReadMode() {
         : "";
 
       return `
-        <article class="card stack-sm">
+        <article class="card stack-sm study-card">
           <div class="row-between">
             <div class="row" style="gap: 8px;">
               <span class="badge badge-primary">Câu ${globalNum}</span>
@@ -425,8 +426,14 @@ async function fetchQuestions() {
   if (state.questionType) qs.set("question_type", state.questionType);
   if (state.q.trim()) qs.set("q", state.q.trim());
 
+  const cacheKey = `${state.subjectSlug}?${qs}`;
   try {
-    const data = await apiFetch(`/api/study/${encodeURIComponent(state.subjectSlug)}/questions?${qs}`);
+    let data = queryCache.get(cacheKey);
+    if (!data) {
+      data = await apiFetch(`/api/study/${encodeURIComponent(state.subjectSlug)}/questions?${qs}`);
+      if (queryCache.size > 40) queryCache.clear();
+      queryCache.set(cacheKey, data);
+    }
     state.items = data.items || [];
     state.total = data.total || 0;
     state.chapters = data.chapters || [];

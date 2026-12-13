@@ -100,7 +100,7 @@ class StorageAdapter(ABC):
         mime_type: str,
         *,
         upsert: bool = True,
-        cache_control: int = 3600,
+        cache_control: int = 604800,
     ) -> str:
         """Upload raw bytes and return the validated asset_key."""
 
@@ -152,7 +152,7 @@ class SupabaseStorageAdapter(StorageAdapter):
         mime_type: str,
         *,
         upsert: bool = True,
-        cache_control: int = 3600,
+        cache_control: int = 604800,
     ) -> str:
         bucket = validate_bucket(bucket)
         key = sanitize_asset_key(asset_key)
