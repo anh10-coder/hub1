@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB v2 — Studio Soạn Đề &amp; Tạo Phòng Thi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <style>
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-5);
+      align-items: start;
+    }
+    @media (min-width: 960px) {
+      .studio-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    }
+    .editor-frame {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-md);
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .line-gutter {
+      background: var(--surface-alt);
+      border-right: 1px solid var(--border);
+      padding: var(--sp-2) 0;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.55;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      height: 300px;
+    }
+    .line-gutter div {
+      padding: 0 8px 0 4px;
+      color: var(--text-muted);
+    }
+    .line-gutter div.has-error {
+      background: var(--danger);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .code-editor {
+      border: 0;
+      border-radius: 0;
+      height: 300px;
+      padding: var(--sp-2) var(--sp-3);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.55;
+      white-space: pre;
+      overflow: auto;
+      resize: none;
+    }
+    .error-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--sp-2);
+      width: 100%;
+      padding: var(--sp-2) var(--sp-3);
+      border-radius: var(--r-sm);
+      border: 1px solid var(--danger-border);
+      background: var(--danger-soft);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--sp-2);
+    }
+  </style>
+</head>
+<body>
+  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Studio</div>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../web-portal/index.html">
+        <span class="brand-badge">← Portal</span>
+        <span>Studio Soạn Đề</span>
+      </a>
+      <div class="toolbar-group">
+        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
+        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container stack">
+    <div class="row-between">
+      <div class="stack-sm">
+        <h1>Nhập Đề Cương &amp; Tạo Phòng Thi</h1>
+        <p class="text-muted">Dán đề hoặc tải file .txt / .docx / .pdf → sửa lỗi theo số dòng → xuất bản &amp; mở phòng thi.</p>
+      </div>
+      <ambient-audio-bar></ambient-audio-bar>
+    </div>
+
+    <div class="studio-grid">
+      <!-- CỘT 1: NHẬP ĐỀ CƯƠNG & BÔI ĐỎ DÒNG LỖI -->
+      <section class="card stack" aria-labelledby="import-title">
+        <h2 id="import-title">1. Nhập đề cương (svc_importer)</h2>
+
+        <div class="grid-2">
+          <div class="stack-sm">
+            <label for="studio-subject" style="font-size: 0.82rem; font-weight: 600;">Môn học</label>
+            <select id="studio-subject" class="select"></select>
+          </div>
+          <div class="stack-sm">
+            <label for="studio-chapter" style="font-size: 0.82rem; font-weight: 600;">Chương mặc định</label>
+            <input id="studio-chapter" class="input" value="Tổng hợp">
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <label for="studio-secret" style="font-size: 0.82rem; font-weight: 600;">Mã quản trị ADMIN_SECRET (chỉ dùng khi xuất bản)</label>
+          <input id="studio-secret" class="input mono" type="password" autocomplete="off" placeholder="Nhập ADMIN_SECRET từ .env">
+        </div>
+
+        <div class="stack-sm">
+          <div class="row-between">
+            <label for="raw-editor" style="font-size: 0.82rem; font-weight: 600;">Dán văn bản đề cương (hỗ trợ KaTeX $...$)</label>
+            <button type="button" id="load-sample-btn" class="btn btn-ghost" style="min-height: 36px; font-size: 0.82rem;">Chèn mẫu 3 phần</button>
+          </div>
+          <div class="editor-frame">
+            <div id="line-gutter" class="line-gutter" aria-hidden="true"><div>1</div></div>
+            <textarea id="raw-editor" class="textarea code-editor" spellcheck="false" placeholder="Câu 1: ...&#10;A. ...&#10;*B. ...&#10;C. ...&#10;D. ...&#10;Ý cốt lõi: ..."></textarea>
+          </div>
+        </div>
+
+        <div class="row-between">
+          <button type="button" id="parse-text-btn" class="btn btn-primary">Phân tích văn bản</button>
+          <div class="row" style="gap: 8px;">
+            <label for="file-upload" class="sr-only">Chọn file .txt, .docx hoặc .pdf</label>
+            <input id="file-upload" type="file" accept=".txt,.docx,.pdf" style="max-width: 210px; font-size: 0.82rem;">
+            <button type="button" id="parse-file-btn" class="btn">Tải file</button>
+          </div>
+        </div>
+
+        <!-- Mảng errors[] bôi đỏ chỉ rõ số dòng -->
+        <div id="errors-panel" class="stack-sm" hidden>
+          <h3 style="color: var(--danger);">Lỗi cú pháp cần sửa (<span id="error-count">0</span>)</h3>
+          <div id="errors-list" class="stack-sm"></div>
+        </div>
+
+        <div id="studio-status" role="status" aria-live="polite" hidden></div>
+
+        <!-- Tạo mã phòng thi trực tuyến cho lớp -->
+        <div class="stack" style="border-top: 1px solid var(--border); padding-top: var(--sp-4);">
+          <h2>2. Tạo mã phòng thi trực tuyến</h2>
+          <form id="create-room-form" class="stack-sm">
+            <div class="grid-2">
+              <div class="stack-sm">
+                <label for="room-title-input" style="font-size: 0.82rem; font-weight: 600;">Tên phòng thi</label>
+                <input id="room-title-input" class="input" value="Kiểm tra 15 phút THPT" required>
+              </div>
+              <div class="stack-sm">
+                <label for="room-duration-input" style="font-size: 0.82rem; font-weight: 600;">Thời lượng (phút)</label>
+                <input id="room-duration-input" class="input mono" type="number" min="1" max="300" value="15" required>
+              </div>
+            </div>
+            <div class="matrix-grid">
+              <div class="stack-sm">
+                <label for="mat-p1" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần I</label>
+                <input id="mat-p1" class="input mono" type="number" min="0" max="100" value="10">
+              </div>
+              <div class="stack-sm">
+                <label for="mat-p2" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần II</label>
+                <input id="mat-p2" class="input mono" type="number" min="0" max="50" value="2">
+              </div>
+              <div class="stack-sm">
+                <label for="mat-p3" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần III</label>
+                <input id="mat-p3" class="input mono" type="number" min="0" max="50" value="2">
+              </div>
+            </div>
+            <button type="submit" id="create-room-btn" class="btn btn-ok" style="width: 100%; margin-top: 4px;">
+              Tạo mã phòng 6 ký tự cho lớp
+            </button>
+          </form>
+
+          <div id="room-created-box" class="callout callout-ok stack-sm" hidden>
+            <div class="row-between">
+              <span>Mã phòng đã mở:</span>
+              <strong id="created-room-code" class="mono" style="font-size: 1.5rem; letter-spacing: 0.2em;"></strong>
+            </div>
+            <div class="row">
+              <button type="button" id="copy-room-link-btn" class="btn">Sao chép link phòng thi</button>
+              <a id="open-room-link" class="btn btn-primary" href="../web-exam/index.html" target="_blank" rel="noopener">Mở phòng thi →</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CỘT 2: XEM TRƯỚC KATEX & XUẤT BẢN -->
+      <section class="card stack" aria-labelledby="preview-title">
+        <div class="row-between">
+          <h2 id="preview-title">Xem trước KaTeX (<span id="valid-count">0</span> câu hợp lệ)</h2>
+          <button type="button" id="publish-btn" class="btn btn-primary" disabled>Xuất bản vào kho đề</button>
+        </div>
+        <div id="preview-list" class="stack">
+          <div class="empty-state">Dán văn bản hoặc tải file rồi bấm <strong>Phân tích</strong> để xem trước câu hỏi kèm công thức KaTeX.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="../shared-ui/ambient-audio-bar.js"></script>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>

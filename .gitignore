@@ -1,22 +1,20 @@
-# Music audio and cover images (excluded from repo)
-music/*.mp3
-music/*.wav
-music/*.ogg
-music/*.m4a
-music/*.aac
-music/*.flac
-music/*.wma
-music/*.jpg
-music/*.jpeg
-music/*.png
-music/*.webp
-music/*.gif
-music/*.bmp
-music/*.avif
+# Legacy heavy media (uploaded to Supabase Storage `ambient-media`, never committed)
+migration/legacy-media/
 
-# Environment & OS artifacts
+# Environment & secrets
 .env
 .env.*
+!.env.example
 *.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# OS artifacts
 .DS_Store
 Thumbs.db

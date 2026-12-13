@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB v2 — Phòng Thi Trực Tuyến</title>
+  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <style>
+    /* Minimal zero-lag styles for low-end devices (strictly isolated from study/studio/audio) */
+    .exam-shell {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-4);
+      align-items: start;
+    }
+    @media (min-width: 900px) {
+      .exam-shell { grid-template-columns: minmax(0, 1fr) 280px; }
+      .exam-map-panel { position: sticky; top: 76px; }
+    }
+    .timer-pill {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      min-width: 92px;
+      text-align: center;
+    }
+    .timer-pill.is-urgent {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .q-map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+      gap: 6px;
+    }
+    .q-map-btn {
+      position: relative;
+      min-height: 44px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .q-map-btn.is-answered {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .q-map-btn.is-flagged {
+      border: 2px solid var(--warn);
+      box-shadow: inset 0 0 0 1px var(--warn);
+    }
+    .q-map-btn.is-flagged::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .q-map-btn.is-current {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+    .opt-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--sp-3);
+      width: 100%;
+      min-height: 44px;
+      padding: var(--sp-3);
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      font-weight: 600;
+    }
+    .tf-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--sp-3);
+      align-items: center;
+      padding: var(--sp-3);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+    }
+    .tf-group { display: inline-flex; gap: 6px; }
+    .tf-group button {
+      min-width: 52px;
+      min-height: 42px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tf-group button[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .score-parts {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--sp-3);
+    }
+    @media (min-width: 640px) {
+      .score-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .lb-table th, .lb-table td {
+      padding: var(--sp-2) var(--sp-3);
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .lb-table th { font-size: 0.8rem; color: var(--text-muted); }
+    .canvas-preview {
+      width: 100%;
+      max-width: 360px;
+      height: auto;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Phòng Thi</div>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../web-portal/index.html" id="exit-link">
+        <span class="brand-badge">PHÒNG THI</span>
+        <span id="header-room-title">HUB v2</span>
+      </a>
+      <div class="toolbar-group">
+        <span id="live-tab-badge" class="badge badge-warn" hidden>Rời tab: 0</span>
+        <span id="live-timer" class="timer-pill" role="timer" aria-live="off" hidden>--:--</span>
+        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
+        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container stack">
+    <div id="tab-warning-banner" class="callout callout-danger" role="alert" aria-live="assertive" hidden></div>
+    <div id="exam-error" class="callout callout-danger" role="alert" hidden></div>
+
+    <!-- GIAI ĐOẠN 1: SẢNH VÀO PHÒNG THI -->
+    <section id="lobby-view" class="card stack" style="max-width: 520px; margin-inline: auto; width: 100%;">
+      <h1>Vào phòng thi trực tuyến</h1>
+      <p class="text-muted">Nhập mã phòng 6 ký tự và Họ tên thật. Không cần tạo tài khoản.</p>
+      <form id="lobby-form" class="stack" novalidate>
+        <div class="stack-sm">
+          <label for="lobby-code" style="font-weight: 600;">Mã phòng (6 ký tự)</label>
+          <input id="lobby-code" class="input mono" maxlength="6" autocomplete="off" placeholder="VD: A7K9P2" style="text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700;" required>
+        </div>
+        <div class="stack-sm">
+          <label for="lobby-name" style="font-weight: 600;">Họ và tên thí sinh</label>
+          <input id="lobby-name" class="input" maxlength="80" autocomplete="name" placeholder="VD: Nguyễn Minh Khôi" required>
+        </div>
+        <button type="submit" id="lobby-submit-btn" class="btn btn-primary" style="width: 100%;">
+          Bắt đầu làm bài
+        </button>
+      </form>
+    </section>
+
+    <!-- GIAI ĐOẠN 2: ĐANG LÀM BÀI THI -->
+    <section id="active-view" class="exam-shell" hidden>
+      <div class="stack">
+        <article id="question-stage" class="card stack"></article>
+        <div class="row-between">
+          <button type="button" id="prev-q-btn" class="btn">← Câu trước</button>
+          <button type="button" id="flag-q-btn" class="btn" aria-pressed="false">Cắm cờ xem lại</button>
+          <button type="button" id="next-q-btn" class="btn btn-primary">Câu sau →</button>
+        </div>
+      </div>
+
+      <aside class="card stack exam-map-panel" aria-label="Bản đồ câu hỏi">
+        <div class="row-between">
+          <h2>Bản đồ câu hỏi</h2>
+          <span id="answered-progress" class="badge badge-primary">0/0</span>
+        </div>
+        <div class="row" style="font-size: 0.78rem; gap: 10px;">
+          <span class="badge badge-primary">Đã làm</span>
+          <span class="badge">Chưa làm</span>
+          <span class="badge badge-warn">Cắm cờ</span>
+        </div>
+        <div id="question-map" class="q-map-grid"></div>
+        <button type="button" id="submit-exam-btn" class="btn btn-ok" style="width: 100%;">
+          Nộp bài thi
+        </button>
+      </aside>
+    </section>
+
+    <!-- GIAI ĐOẠN 3: KẾT QUẢ, BẢNG XẾP HẠNG 4S, TOP 5 SAI & THẺ ĐIỂM CANVAS -->
+    <section id="result-view" class="stack" hidden>
+      <div class="card stack">
+        <div class="row-between">
+          <div class="stack-sm">
+            <span class="badge badge-ok">Đã nộp bài &amp; chấm điểm máy chủ</span>
+            <h1 id="res-headline">Kết quả bài thi</h1>
+            <p id="res-meta" class="text-muted"></p>
+          </div>
+          <div style="text-align: right;">
+            <div class="mono" id="res-total-score" style="font-size: 2rem; font-weight: 700; color: var(--primary);">0.00</div>
+            <div class="text-muted" style="font-size: 0.85rem;">Tổng điểm</div>
+          </div>
+        </div>
+
+        <div id="res-parts" class="score-parts"></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Thẻ Điểm HTML5 Canvas -->
+        <section class="card stack" aria-labelledby="card-title-canvas">
+          <div class="row-between">
+            <h2 id="card-title-canvas">Thẻ Điểm gửi nhóm lớp</h2>
+            <button type="button" id="download-card-btn" class="btn btn-primary">Tải ảnh (.png)</button>
+          </div>
+          <canvas id="score-canvas" class="canvas-preview" width="1080" height="1350" aria-label="Thẻ điểm tổng kết dạng ảnh"></canvas>
+        </section>
+
+        <!-- Bảng xếp hạng (polling 4s) & Top 5 câu cả lớp hay sai -->
+        <div class="stack">
+          <section class="card stack-sm" aria-labelledby="lb-title">
+            <div class="row-between">
+              <h2 id="lb-title">Bảng xếp hạng lớp</h2>
+              <span id="lb-poll-badge" class="badge">Tự cập nhật mỗi 4s</span>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="lb-table">
+                <thead>
+                  <tr><th>#</th><th>Họ tên</th><th>Điểm</th><th>Thời gian</th><th>Rời tab</th></tr>
+                </thead>
+                <tbody id="lb-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card stack-sm" aria-labelledby="top-wrong-title">
+            <h2 id="top-wrong-title">Top 5 câu cả lớp hay sai nhất</h2>
+            <div id="top-wrong-list" class="stack-sm"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="card stack" aria-labelledby="details-title">
+        <h2 id="details-title">Lời giải chi tiết &amp; Ý cốt lõi</h2>
+        <div id="details-list" class="stack"></div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="./exam.js"></script>
+</body>
+</html>
