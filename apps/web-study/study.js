@@ -7,6 +7,7 @@
 import {
   ICONS,
   apiFetch,
+  applyTheme,
   bindFullscreen,
   escapeHtml,
   getDeviceSessionId,
@@ -15,7 +16,7 @@ import {
   renderMath,
   renderPromptHtml,
 } from "../shared-ui/core.js";
-import { animateCardFlip, animateReveal } from "../shared-ui/motion.js";
+import { animateCardFlip, animateDebtClear, animatePopover, animateReveal } from "../shared-ui/motion.js";
 
 const deviceId = getDeviceSessionId();
 const params = new URLSearchParams(window.location.search);
@@ -30,6 +31,7 @@ const state = {
   page: 1,
   pageSize: 20,
   cramMode: false,
+  themeBeforeCram: null,
   debtOnly: params.get("debt") === "1",
   shuffleQuestions: false,
   shuffleOptions: false,
@@ -69,6 +71,10 @@ const el = {
   tocGrid: document.getElementById("toc-grid"),
   jumpForm: document.getElementById("jump-form"),
   jumpNumInput: document.getElementById("jump-num-input"),
+  mobileBar: document.getElementById("mobile-study-bar"),
+  mobPrevBtn: document.getElementById("mob-prev-btn"),
+  mobMainBtn: document.getElementById("mob-main-btn"),
+  mobTocBtn: document.getElementById("mob-toc-btn"),
   resultMeta: document.getElementById("result-meta"),
   alert: document.getElementById("study-alert"),
   readView: document.getElementById("read-view"),
@@ -283,6 +289,8 @@ function syncModeUI() {
   el.practiceControls.hidden = isRead;
   el.readView.hidden = !isRead;
   el.practiceView.hidden = isRead;
+  el.mobileBar.hidden = isRead;
+  document.body.classList.toggle("has-mobile-bar", !isRead);
   el.pagination.hidden = !isRead || state.total <= state.pageSize;
   updateStudySummaryUI();
 }
@@ -459,7 +467,7 @@ async function renderPracticeMode(flip = false) {
   let feedbackHtml = "";
   if (fb) {
     feedbackHtml = `
-      <div class="callout ${fb.isCorrect ? "callout-ok" : "callout-danger"} stack-sm" role="status">
+      <div id="practice-feedback-box" class="callout ${fb.isCorrect ? "callout-ok" : "callout-danger"} stack-sm" role="status">
         <strong>${fb.headline}</strong>
         ${fb.streakNote ? `<span>${escapeHtml(fb.streakNote)}</span>` : ""}
         <div class="core-point-box"><strong>Ý cốt lõi:</strong> ${escapeHtml(q.core_point)}</div>
@@ -508,7 +516,12 @@ async function renderPracticeMode(flip = false) {
 
   const card = document.getElementById("practice-card");
   await renderMath(card);
-  if (flip) animateCardFlip(card);
+  if (flip) animateCardFlip(card, typeof flip === "number" ? flip : 1);
+  if (fb?.debtCleared) {
+    animateDebtClear(document.getElementById("practice-feedback-box"));
+  }
+  el.mobPrevBtn.disabled = state.practiceIndex === 0;
+  el.mobMainBtn.textContent = fb ? "Câu tiếp →" : "Kiểm tra";
 
   card.querySelectorAll("[data-pick-mcq]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -594,6 +607,7 @@ async function handleCheckPractice(q) {
   }
 
   let streakNote = "";
+  let debtCleared = false;
   try {
     const updatedList = await apiFetch("/api/progress/outcomes", {
       method: "POST",
@@ -606,7 +620,10 @@ async function handleCheckPractice(q) {
     const updated = Array.isArray(updatedList) ? updatedList.find((x) => x.question_id === q.id) : null;
     if (updated) {
       state.wrongMap.set(q.id, updated);
-      if (updated.mastered) streakNote = "Xuất sắc! Đúng liên tiếp 2/2 lần — đã xóa khỏi Sổ nợ câu sai.";
+      if (updated.mastered) {
+        debtCleared = true;
+        streakNote = "Xuất sắc! Đúng liên tiếp 2/2 lần — đã xóa khỏi Sổ nợ câu sai.";
+      }
       else if (isCorrect) streakNote = `Tiến độ dọn nợ: ${updated.consecutive_correct}/2 lần đúng liên tiếp.`;
       else streakNote = `Đã ghi vào Sổ nợ câu sai (sai ${updated.wrong_count} lần; cần đúng liên tiếp 2 lần để xóa).`;
     }
@@ -616,7 +633,7 @@ async function handleCheckPractice(q) {
   }
 
   state.sessionResults.set(q.id, isCorrect ? "right" : "wrong");
-  state.practiceFeedback = { isCorrect, headline, streakNote };
+  state.practiceFeedback = { isCorrect, headline, streakNote, debtCleared };
   renderPracticeMode(false);
 }
 
@@ -724,8 +741,54 @@ function bindEvents() {
   el.cramToggle.addEventListener("click", () => {
     state.cramMode = !state.cramMode;
     el.cramToggle.setAttribute("aria-checked", String(state.cramMode));
+    if (state.cramMode) {
+      state.themeBeforeCram = document.documentElement.getAttribute("data-theme") || "paper";
+      applyTheme("focus", { persist: false });
+    } else if (state.themeBeforeCram) {
+      applyTheme(state.themeBeforeCram, { persist: false });
+      state.themeBeforeCram = null;
+    }
     renderReadMode();
   });
+
+  // Mobile 1-hand bottom bar & horizontal swipe in Practice mode
+  el.mobPrevBtn.addEventListener("click", () => document.getElementById("practice-prev-btn")?.click());
+  el.mobMainBtn.addEventListener("click", () => {
+    const btn = document.getElementById("practice-next-btn") || document.getElementById("practice-check-btn");
+    btn?.click();
+  });
+  el.mobTocBtn.addEventListener("click", () => {
+    state.tocOpen = !state.tocOpen;
+    renderToc();
+    if (state.tocOpen) el.tocToggleBtn.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  el.practiceView.addEventListener("touchstart", (ev) => {
+    const t = ev.changedTouches?.[0];
+    if (!t) return;
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+  }, { passive: true });
+  el.practiceView.addEventListener("touchend", (ev) => {
+    const t = ev.changedTouches?.[0];
+    if (!t || state.mode !== "practice") return;
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > 50) return;
+    const pool = getPracticePool();
+    if (!pool.length) return;
+    if (dx < 0 && state.practiceIndex < pool.length - 1) {
+      state.practiceIndex++;
+      resetPracticeInput();
+      renderPracticeMode(1);
+    } else if (dx > 0 && state.practiceIndex > 0) {
+      state.practiceIndex--;
+      resetPracticeInput();
+      renderPracticeMode(-1);
+    }
+  }, { passive: true });
 
   el.restartBtn.addEventListener("click", restartPracticeSession);
 
@@ -832,7 +895,7 @@ function bindEvents() {
 }
 
 async function init() {
-  initTheme();
+  initTheme("[data-theme-switcher]", { onPopoverOpen: animatePopover });
   initSplash();
   bindFullscreen();
 

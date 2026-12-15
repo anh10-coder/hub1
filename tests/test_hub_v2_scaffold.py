@@ -27,7 +27,9 @@ from contracts.hub_contracts import (
 )
 from databases.connection import get_connection, get_database_url
 from storage.adapter import (
+    LocalDiskStorageAdapter,
     SupabaseStorageAdapter,
+    parse_byte_range,
     sanitize_asset_key,
     validate_bucket,
     validate_mime_type,
@@ -206,6 +208,29 @@ def test_storage_guards_reject_traversal_bad_mime_and_invalid_upload() -> None:
     with patch("storage.adapter.httpx.post", return_value=fake_res):
         signed = adapter.create_signed_url("exam-assets", "q1.png", expires_in=60)
         assert signed == "https://proj.supabase.co/storage/v1/object/sign/exam-assets/q1.png?token=abc"
+
+
+def test_local_disk_storage_adapter_and_http_range_streaming(tmp_path) -> None:
+    local = LocalDiskStorageAdapter(tmp_path)
+    payload = b"0123456789abcdefghij"
+    key = local.upload("ambient-media", "music/rain.mp3", payload, "audio/mpeg")
+    assert key == "music/rain.mp3"
+    assert local.get_public_url("ambient-media", key) == "/storage/ambient-media/music/rain.mp3"
+
+    chunk, start, end, total = local.read_range("ambient-media", key, "bytes=4-9")
+    assert (chunk, start, end, total) == (b"456789", 4, 9, 20)
+
+    suffix_chunk, s_start, s_end, s_total = local.read_range("ambient-media", key, "bytes=-5")
+    assert (suffix_chunk, s_start, s_end, s_total) == (b"fghij", 15, 19, 20)
+
+    with pytest.raises(ValueError):
+        parse_byte_range("bytes=25-30", 20)
+    with pytest.raises(ValueError):
+        local.upload("ambient-media", "../escape.mp3", b"x", "audio/mpeg")
+
+    local.delete("ambient-media", key)
+    with pytest.raises(FileNotFoundError):
+        local.read_range("ambient-media", key)
 
 
 def test_database_connection_guards_and_commits_search_path(monkeypatch: pytest.MonkeyPatch) -> None:

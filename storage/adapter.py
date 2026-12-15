@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 from abc import ABC, abstractmethod
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote
 
 import httpx
@@ -88,6 +88,32 @@ def validate_mime_type(bucket: str, mime_type: str) -> str:
     return normalized
 
 
+_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+
+def parse_byte_range(range_header: str, total_size: int) -> tuple[int, int]:
+    """Parse an HTTP `Range: bytes=start-end` header into inclusive (start, end) bounds."""
+    if total_size <= 0:
+        raise ValueError("Cannot satisfy byte range on empty object")
+    match = _RANGE_RE.match(range_header.strip())
+    if not match or (not match.group(1) and not match.group(2)):
+        raise ValueError(f"Invalid HTTP Range header: {range_header!r}")
+    start_s, end_s = match.group(1), match.group(2)
+    if not start_s:
+        suffix = int(end_s)
+        if suffix <= 0:
+            raise ValueError("Suffix byte range must be positive")
+        start = max(0, total_size - suffix)
+        end = total_size - 1
+    else:
+        start = int(start_s)
+        end = int(end_s) if end_s else total_size - 1
+        end = min(end, total_size - 1)
+    if start < 0 or start > end or start >= total_size:
+        raise ValueError(f"Unsatisfiable byte range {start}-{end} for size {total_size}")
+    return start, end
+
+
 class StorageAdapter(ABC):
     """Abstract storage interface isolating callers from the concrete object store."""
 
@@ -115,6 +141,12 @@ class StorageAdapter(ABC):
     @abstractmethod
     def create_signed_url(self, bucket: str, asset_key: str, expires_in: int = 3600) -> str:
         """Return a time-limited signed URL for a private bucket object."""
+
+    @abstractmethod
+    def read_range(
+        self, bucket: str, asset_key: str, range_header: str | None = None
+    ) -> tuple[bytes, int, int, int]:
+        """Read full or partial bytes returning (chunk, start, end, total_size) for HTTP 206 streaming."""
 
 
 class SupabaseStorageAdapter(StorageAdapter):
@@ -208,3 +240,93 @@ class SupabaseStorageAdapter(StorageAdapter):
         normalized = "/" + signed_path.lstrip("/")
         prefix = "" if normalized.startswith("/storage/v1/") else "/storage/v1"
         return f"{self.base_url}{prefix}{normalized}"
+
+    def read_range(
+        self, bucket: str, asset_key: str, range_header: str | None = None
+    ) -> tuple[bytes, int, int, int]:
+        bucket = validate_bucket(bucket)
+        key = sanitize_asset_key(asset_key)
+        encoded_key = quote(key, safe="/")
+        url = f"{self.base_url}/storage/v1/object/{bucket}/{encoded_key}"
+        headers = dict(self._auth_headers())
+        if range_header:
+            headers["Range"] = range_header
+        res = httpx.get(url, headers=headers, timeout=self._timeout)
+        res.raise_for_status()
+        data = res.content
+        content_range = res.headers.get("content-range", "")
+        cr_match = re.match(r"^bytes\s+(\d+)-(\d+)/(\d+)$", content_range.strip())
+        if cr_match:
+            return data, int(cr_match.group(1)), int(cr_match.group(2)), int(cr_match.group(3))
+        total = len(data)
+        return data, 0, max(0, total - 1), total
+
+
+class LocalDiskStorageAdapter(StorageAdapter):
+    """Local filesystem adapter for offline dev/testing with 4-bucket isolation and HTTP Range support."""
+
+    def __init__(self, root_dir: str | Path | None = None, public_base_url: str = "/storage") -> None:
+        raw_root = root_dir or os.getenv("LOCAL_STORAGE_DIR", ".local-storage")
+        self.root_dir = Path(raw_root).resolve()
+        self.public_base_url = public_base_url.rstrip("/")
+
+    def _resolve_path(self, bucket: str, asset_key: str) -> Path:
+        bucket = validate_bucket(bucket)
+        key = sanitize_asset_key(asset_key)
+        bucket_root = (self.root_dir / bucket).resolve()
+        target = (bucket_root / key).resolve()
+        if not target.is_relative_to(bucket_root):
+            raise ValueError(f"Path traversal rejected: {asset_key!r}")
+        return target
+
+    def upload(
+        self,
+        bucket: str,
+        asset_key: str,
+        data: bytes,
+        mime_type: str,
+        *,
+        upsert: bool = True,
+        cache_control: int = 604800,
+    ) -> str:
+        validate_mime_type(bucket, mime_type)
+        if not data:
+            raise ValueError("Upload payload must not be empty")
+        if cache_control < 0:
+            raise ValueError("cache_control must be >= 0")
+        target = self._resolve_path(bucket, asset_key)
+        if target.exists() and not upsert:
+            raise FileExistsError(f"Object already exists: {bucket}/{asset_key}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        return sanitize_asset_key(asset_key)
+
+    def delete(self, bucket: str, asset_key: str) -> None:
+        target = self._resolve_path(bucket, asset_key)
+        if target.exists():
+            target.unlink()
+
+    def get_public_url(self, bucket: str, asset_key: str) -> str:
+        bucket = validate_bucket(bucket)
+        key = sanitize_asset_key(asset_key)
+        return f"{self.public_base_url}/{bucket}/{quote(key, safe='/')}"
+
+    def create_signed_url(self, bucket: str, asset_key: str, expires_in: int = 3600) -> str:
+        if expires_in <= 0:
+            raise ValueError("expires_in must be positive")
+        return f"{self.get_public_url(bucket, asset_key)}?expires_in={expires_in}"
+
+    def read_range(
+        self, bucket: str, asset_key: str, range_header: str | None = None
+    ) -> tuple[bytes, int, int, int]:
+        target = self._resolve_path(bucket, asset_key)
+        if not target.is_file():
+            raise FileNotFoundError(f"Object not found: {bucket}/{asset_key}")
+        total = target.stat().st_size
+        if not range_header:
+            return target.read_bytes(), 0, max(0, total - 1), total
+        start, end = parse_byte_range(range_header, total)
+        with target.open("rb") as fh:
+            fh.seek(start)
+            chunk = fh.read(end - start + 1)
+        return chunk, start, end, total

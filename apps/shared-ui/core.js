@@ -9,12 +9,22 @@
 import { API_BASE_URL, STORAGE_CDN_URL } from "./config.js";
 
 const THEME_KEY = "hub_v2_theme";
+const FONT_SCALE_KEY = "hub_v2_font_scale";
 const DEVICE_KEY = "hub_v2_device_session_id";
-const VALID_THEMES = ["paper", "night", "focus"];
+const ALL_THEMES = [
+  ["paper", "Giấy thi"],
+  ["night", "Ôn đêm"],
+  ["sepia", "Sách giấy"],
+  ["focus", "Tập trung"],
+  ["ambient", "Cảm hứng"],
+];
+const EXAM_SAFE_THEME_IDS = new Set(["paper", "night", "focus"]);
+const VALID_FONT_SCALES = ["sm", "md", "lg"];
 
 const KATEX_VERSION = "0.16.11";
 const KATEX_CSS = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/katex.min.css`;
 const KATEX_JS = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/katex.min.js`;
+const KATEX_MHCHEM = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/contrib/mhchem.min.js`;
 const KATEX_AUTO = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/contrib/auto-render.min.js`;
 
 export const ICONS = {
@@ -29,37 +39,98 @@ export const ICONS = {
   download: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   audio: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
   clock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  palette: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
 };
 
-export function applyTheme(theme) {
-  const next = VALID_THEMES.includes(theme) ? theme : "paper";
+export function applyFontScale(scale) {
+  const next = VALID_FONT_SCALES.includes(scale) ? scale : "md";
+  document.documentElement.setAttribute("data-font-scale", next);
+  try { localStorage.setItem(FONT_SCALE_KEY, next); } catch {}
+  document.querySelectorAll("[data-font-option]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.fontOption === next));
+  });
+  return next;
+}
+
+export function applyTheme(theme, { examSafe = false, persist = true } = {}) {
+  const allowedIds = examSafe ? EXAM_SAFE_THEME_IDS : new Set(ALL_THEMES.map(([id]) => id));
+  const next = allowedIds.has(theme) ? theme : "paper";
   document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem(THEME_KEY, next); } catch {}
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, next); } catch {}
+  }
   document.querySelectorAll("[data-theme-option]").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.themeOption === next));
   });
   return next;
 }
 
-export function initTheme(containerSelector = "[data-theme-switcher]") {
-  let saved = "paper";
-  try { saved = localStorage.getItem(THEME_KEY) || "paper"; } catch {}
-  applyTheme(saved);
+export function initTheme(containerSelector = "[data-theme-switcher]", options = {}) {
+  const examSafe = Boolean(options.examSafe);
+  const onPopoverOpen = typeof options.onPopoverOpen === "function" ? options.onPopoverOpen : null;
+  let savedTheme = "paper";
+  let savedScale = "md";
+  try {
+    savedTheme = localStorage.getItem(THEME_KEY) || "paper";
+    savedScale = localStorage.getItem(FONT_SCALE_KEY) || "md";
+  } catch {}
+  const activeTheme = applyTheme(savedTheme, { examSafe, persist: false });
+  const activeScale = applyFontScale(savedScale);
+  const themeChoices = examSafe
+    ? ALL_THEMES.filter(([id]) => EXAM_SAFE_THEME_IDS.has(id))
+    : ALL_THEMES;
 
   document.querySelectorAll(containerSelector).forEach((el) => {
-    el.innerHTML = [
-      ["paper", "Giấy thi"],
-      ["night", "Ôn đêm"],
-      ["focus", "Tập trung"],
-    ]
-      .map(
-        ([id, label]) =>
-          `<button type="button" data-theme-option="${id}" aria-pressed="${saved === id}">${label}</button>`
-      )
-      .join("");
-    el.addEventListener("click", (ev) => {
-      const btn = ev.target.closest("[data-theme-option]");
-      if (btn) applyTheme(btn.dataset.themeOption);
+    el.innerHTML = `
+      <button type="button" class="btn customizer-trigger" data-customizer-toggle aria-expanded="false" aria-haspopup="true">
+        ${ICONS.palette}<span>Giao diện</span>
+      </button>
+      <div class="customizer-popover" data-customizer-panel hidden>
+        <div class="stack-sm">
+          <span class="customizer-label">Chủ đề (${themeChoices.length})</span>
+          <div class="theme-chip-grid">
+            ${themeChoices
+              .map(
+                ([id, label]) =>
+                  `<button type="button" data-theme-option="${id}" aria-pressed="${activeTheme === id}">${label}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+        <div class="stack-sm">
+          <span class="customizer-label">Cỡ chữ</span>
+          <div class="font-scale-group">
+            <button type="button" data-font-option="sm" aria-pressed="${activeScale === "sm"}">A-</button>
+            <button type="button" data-font-option="md" aria-pressed="${activeScale === "md"}">A</button>
+            <button type="button" data-font-option="lg" aria-pressed="${activeScale === "lg"}">A+</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const toggleBtn = el.querySelector("[data-customizer-toggle]");
+    const panel = el.querySelector("[data-customizer-panel]");
+    const closePanel = () => {
+      panel.hidden = true;
+      toggleBtn.setAttribute("aria-expanded", "false");
+    };
+    toggleBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const willOpen = panel.hidden;
+      panel.hidden = !willOpen;
+      toggleBtn.setAttribute("aria-expanded", String(willOpen));
+      if (willOpen && onPopoverOpen) onPopoverOpen(panel);
+    });
+    panel.addEventListener("click", (ev) => {
+      const themeBtn = ev.target.closest("[data-theme-option]");
+      if (themeBtn) applyTheme(themeBtn.dataset.themeOption, { examSafe });
+      const fontBtn = ev.target.closest("[data-font-option]");
+      if (fontBtn) applyFontScale(fontBtn.dataset.fontOption);
+    });
+    document.addEventListener("click", (ev) => {
+      if (!panel.hidden && !el.contains(ev.target)) closePanel();
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !panel.hidden) closePanel();
     });
   });
 }
@@ -224,6 +295,7 @@ function ensureKatexLoaded() {
       });
 
     loadScript(KATEX_JS)
+      .then(() => loadScript(KATEX_MHCHEM).catch(() => {}))
       .then(() => loadScript(KATEX_AUTO))
       .then(() => resolve(true))
       .catch(() => resolve(false));
