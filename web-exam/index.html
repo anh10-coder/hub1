@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUB v2 — Phòng Thi Trực Tuyến</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t!=="paper"&&t!=="night"&&t!=="focus")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
   <link rel="stylesheet" href="../shared-ui/tokens.css">
   <style>
     /* Minimal zero-lag styles for low-end devices (strictly isolated from study/studio/audio) */
@@ -17,6 +18,10 @@
     @media (min-width: 900px) {
       .exam-shell { grid-template-columns: minmax(0, 1fr) 280px; }
       .exam-map-panel { position: sticky; top: 76px; }
+      .mobile-map-toggle { display: none; }
+    }
+    @media (max-width: 899px) {
+      .exam-map-panel:not(.is-open) { display: none; }
     }
     .timer-pill {
       font-family: var(--font-mono);
@@ -41,7 +46,7 @@
     }
     .q-map-btn {
       position: relative;
-      min-height: 44px;
+      min-height: 48px;
       border-radius: var(--r-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
@@ -78,7 +83,7 @@
       align-items: flex-start;
       gap: var(--sp-3);
       width: 100%;
-      min-height: 44px;
+      min-height: 48px;
       padding: var(--sp-3);
       border-radius: var(--r-md);
       border: 1px solid var(--border-strong);
@@ -102,8 +107,8 @@
     }
     .tf-group { display: inline-flex; gap: 6px; }
     .tf-group button {
-      min-width: 52px;
-      min-height: 42px;
+      min-width: 56px;
+      min-height: 48px;
       border-radius: var(--r-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
@@ -195,9 +200,12 @@
           <button type="button" id="flag-q-btn" class="btn" aria-pressed="false">Cắm cờ xem lại</button>
           <button type="button" id="next-q-btn" class="btn btn-primary">Câu sau →</button>
         </div>
+        <button type="button" id="mobile-map-toggle" class="btn mobile-map-toggle" aria-expanded="false" aria-controls="exam-map-panel" style="width: 100%;">
+          Mở Bản đồ câu hỏi &amp; Nộp bài
+        </button>
       </div>
 
-      <aside class="card stack exam-map-panel" aria-label="Bản đồ câu hỏi">
+      <aside id="exam-map-panel" class="card stack exam-map-panel" aria-label="Bản đồ câu hỏi">
         <div class="row-between">
           <h2>Bản đồ câu hỏi</h2>
           <span id="answered-progress" class="badge badge-primary">0/0</span>

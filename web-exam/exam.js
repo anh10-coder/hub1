@@ -144,7 +144,7 @@ async function renderActiveQuestion() {
     inputHtml = `
       <div class="stack-sm">
         <label for="exam-short-input" style="font-weight: 600;">Nhập câu trả lời ngắn ${q.unit ? `(${escapeHtml(q.unit)})` : ""}</label>
-        <input id="exam-short-input" class="input mono" type="text" maxlength="128" autocomplete="off"
+        <input id="exam-short-input" class="input mono" type="text" inputmode="decimal" maxlength="128" autocomplete="off"
                value="${escapeHtml(ans.short_answer || "")}" placeholder="Nhập số hoặc từ ngắn (VD: 1,5)">
       </div>
     `;
@@ -588,10 +588,26 @@ function bindEvents() {
     else state.flags.add(q.id);
     renderActiveQuestion();
   });
+  const mapPanel = document.getElementById("exam-map-panel");
+  const mobileMapBtn = document.getElementById("mobile-map-toggle");
+  if (mobileMapBtn && mapPanel) {
+    mobileMapBtn.addEventListener("click", () => {
+      const open = mapPanel.classList.toggle("is-open");
+      mobileMapBtn.setAttribute("aria-expanded", String(open));
+      mobileMapBtn.textContent = open ? "Thu gọn Bản đồ câu hỏi" : "Mở Bản đồ câu hỏi & Nộp bài";
+    });
+  }
   el.map.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-jump]");
     if (!btn) return;
     state.currentIndex = Number(btn.dataset.jump);
+    if (mapPanel?.classList.contains("is-open")) {
+      mapPanel.classList.remove("is-open");
+      if (mobileMapBtn) {
+        mobileMapBtn.setAttribute("aria-expanded", "false");
+        mobileMapBtn.textContent = "Mở Bản đồ câu hỏi & Nộp bài";
+      }
+    }
     renderActiveQuestion();
   });
   el.submitBtn.addEventListener("click", () => submitExam(false));
@@ -615,7 +631,7 @@ function bindEvents() {
 }
 
 function init() {
-  initTheme();
+  initTheme("[data-theme-switcher]", { examSafe: true });
   initSplash();
   bindFullscreen();
   const fsBtn = document.querySelector("[data-fullscreen-btn]");

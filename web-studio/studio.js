@@ -15,7 +15,7 @@ import {
   renderMath,
   renderPromptHtml,
 } from "../shared-ui/core.js";
-import { animateReveal } from "../shared-ui/motion.js";
+import { animatePopover, animateReveal } from "../shared-ui/motion.js";
 
 const SECRET_SESSION_KEY = "hub_v2_admin_secret_session";
 const SAMPLE_TEXT = `Bài 7: Dân số & Công thức mẫu
@@ -289,7 +289,7 @@ function bindEvents() {
 }
 
 async function init() {
-  initTheme();
+  initTheme("[data-theme-switcher]", { onPopoverOpen: animatePopover });
   initSplash();
   bindFullscreen();
   const fsBtn = document.querySelector("[data-fullscreen-btn]");

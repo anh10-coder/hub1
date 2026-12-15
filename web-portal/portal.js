@@ -12,7 +12,7 @@ import {
   initSplash,
   initTheme,
 } from "../shared-ui/core.js";
-import { animateReveal } from "../shared-ui/motion.js";
+import { animatePopover, animateSpringTap, animateStagger } from "../shared-ui/motion.js";
 
 const COMBO_CACHE_KEY = "hub_v2_combo_4";
 const FALLBACK_SUBJECTS = [
@@ -117,8 +117,10 @@ function renderSubjects() {
       })
       .join("");
 
-    subjectsContainer.querySelectorAll(".subject-card").forEach((card, idx) => {
-      animateReveal(card, idx * 0.04);
+    const cards = subjectsContainer.querySelectorAll(".subject-card");
+    animateStagger(cards, 0.04);
+    cards.forEach((card) => {
+      card.addEventListener("pointerdown", () => animateSpringTap(card));
     });
   }
 
@@ -198,6 +200,7 @@ function bindEvents() {
 
   const codeInput = document.getElementById("room-code-input");
   const codeErr = document.getElementById("room-code-error");
+  codeInput.addEventListener("focus", () => animateSpringTap(codeInput));
   codeInput.addEventListener("input", () => {
     codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     codeErr.hidden = true;
@@ -217,7 +220,7 @@ function bindEvents() {
 }
 
 async function init() {
-  initTheme();
+  initTheme("[data-theme-switcher]", { onPopoverOpen: animatePopover });
   initSplash();
   bindFullscreen();
 

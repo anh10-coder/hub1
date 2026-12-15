@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUB v2 — Luyện Đề Cương & Dọn Sổ Nợ</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="../shared-ui/tokens.css">
   <style>
     .mode-tabs {
@@ -214,6 +215,26 @@
       padding: 0 10px;
       text-align: center;
     }
+    .mobile-study-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface);
+      border-top: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+    @media (min-width: 768px) {
+      .mobile-study-bar { display: none !important; }
+    }
+    @media (max-width: 767px) {
+      body.has-mobile-bar { padding-bottom: 84px; }
+    }
   </style>
 </head>
 <body>
@@ -329,6 +350,13 @@
       <button type="button" id="next-page-btn" class="btn">Trang sau →</button>
     </nav>
   </main>
+
+  <!-- THANH THAO TÁC 1 TAY CẠNH DƯỚI CHO ĐIỆN THOẠI (Luyện câu) -->
+  <nav id="mobile-study-bar" class="mobile-study-bar" aria-label="Thao tác nhanh trên điện thoại" hidden>
+    <button type="button" id="mob-prev-btn" class="btn">← Trước</button>
+    <button type="button" id="mob-main-btn" class="btn btn-primary">Kiểm tra</button>
+    <button type="button" id="mob-toc-btn" class="btn">Mục lục</button>
+  </nav>
 
   <!-- MODAL ĐỒNG BỘ 6 KÝ TỰ GIỮA MÁY TÍNH VÀ ĐIỆN THOẠI -->
   <dialog id="sync-dialog" class="hub-dialog" aria-labelledby="sync-dialog-title">
