@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
+import pyotp
 import pytest
 from docx import Document
 from fastapi import HTTPException, status
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from api.index import app
 from contracts.hub_contracts import (
+    STUDIO_COOKIE_NAME,
     AnswerPayload,
     ExamJoinResponse,
     ExamMatrix,
@@ -29,14 +31,22 @@ from contracts.hub_contracts import (
     TransferCodeClaimResponse,
     TransferCodeResponse,
     WrongBankItem,
+    clear_revoked_jwts,
+    hash_master_password,
     is_short_answer_correct,
     score_part2_tf4,
 )
 from migration.import_dia_li_12 import load_and_transform_dia_li_12, parse_legacy_catalog
 from services.svc_catalog import router as catalog_mod
 from services.svc_exam_engine import router as exam_mod
+from services.svc_importer import auth as studio_auth_mod
 from services.svc_learning import router as learning_mod
 from services.svc_question_bank import router as qbank_mod
+
+TEST_STUDIO_PASSWORD = "OwnerMasterPass#2026"
+TEST_STUDIO_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+TEST_STUDIO_JWT_SECRET = "a" * 64
+TEST_STUDIO_PW_HASH = hash_master_password(TEST_STUDIO_PASSWORD, salt_hex="00112233445566778899aabbccddeeff")
 
 FORBIDDEN_EXAM_KEYS = {
     "correct_index",
@@ -82,7 +92,14 @@ class InMemoryHubBacking:
 @pytest.fixture()
 def hub_env(monkeypatch: pytest.MonkeyPatch) -> InMemoryHubBacking:
     store = InMemoryHubBacking()
-    monkeypatch.setenv("ADMIN_SECRET", "super-secret-admin-key")
+    studio_auth_mod.reset_studio_auth_state()
+    clear_revoked_jwts()
+    catalog_mod.invalidate_catalog_cache()
+    qbank_mod.invalidate_question_bank_cache()
+    monkeypatch.setenv("STUDIO_ADMIN_PASSWORD_HASH", TEST_STUDIO_PW_HASH)
+    monkeypatch.setenv("STUDIO_TOTP_SECRET", TEST_STUDIO_TOTP_SECRET)
+    monkeypatch.setenv("STUDIO_JWT_SECRET", TEST_STUDIO_JWT_SECRET)
+    monkeypatch.setenv("STUDIO_COOKIE_SAMESITE", "strict")
     monkeypatch.setattr(exam_mod, "_utc_now", lambda: store.now)
 
     # 1. svc_catalog
@@ -105,8 +122,12 @@ def hub_env(monkeypatch: pytest.MonkeyPatch) -> InMemoryHubBacking:
         store.questions[question.id] = question
         return question
 
+    def fake_delete_question(question_id: str) -> bool:
+        return store.questions.pop(question_id, None) is not None
+
     monkeypatch.setattr(qbank_mod, "_load_subject_questions", fake_load_subject_questions)
     monkeypatch.setattr(qbank_mod, "_upsert_question_in_db", fake_upsert_question)
+    monkeypatch.setattr(qbank_mod, "_delete_question_in_db", fake_delete_question)
 
     # 3. svc_exam_engine
     def fake_insert_room(req: ExamRoomCreateRequest, selected: list[QuestionFullForStudy]) -> ExamRoom:
@@ -345,8 +366,20 @@ def hub_env(monkeypatch: pytest.MonkeyPatch) -> InMemoryHubBacking:
     return store
 
 
+def _login_studio_2fa(client: TestClient, *, ip: str = "10.0.0.1") -> None:
+    studio_auth_mod._USED_TOTP_STEPS.clear()
+    code = pyotp.TOTP(TEST_STUDIO_TOTP_SECRET).now()
+    res = client.post(
+        "/api/studio/auth/login",
+        headers={"X-Forwarded-For": ip},
+        json={"password": TEST_STUDIO_PASSWORD, "totp_code": code},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["authenticated"] is True
+
+
 def _seed_sample_bank(client: TestClient) -> None:
-    headers = {"X-Admin-Secret": "super-secret-admin-key"}
+    _login_studio_2fa(client)
     samples = [
         {
             "id": "dia-mcq-1",
@@ -394,7 +427,7 @@ def _seed_sample_bank(client: TestClient) -> None:
         },
     ]
     for q in samples:
-        r = client.post("/api/admin/questions", json=q, headers=headers)
+        r = client.post("/api/admin/questions", json=q)
         assert r.status_code == 200
 
 
@@ -426,6 +459,9 @@ def test_part2_tf4_progressive_scoring_all_tiers(
     [
         ("1,5", ["1.5"], 0.0, True),
         ("1.5", ["1,5"], 0.0, True),
+        ("-1,5", ["-1.5"], 0.0, True),
+        ("-0,5", ["-0.5"], 0.0, True),
+        ("2,75", ["2.75"], 0.0, True),
         ("  1 , 50  ", ["1.5"], 0.0, True),
         ("01,5", ["1.5"], 0.0, True),
         ("−0,79", ["-0.79"], 0.0, True),
@@ -452,14 +488,11 @@ def test_part3_short_decimal_and_whitespace_normalization(
 # 2. CATALOG, VIETNAMESE SEARCH & ADMIN_SECRET AUTH
 # ==============================================================================
 def test_catalog_has_content_flag_study_search_and_admin_auth(hub_env: InMemoryHubBacking) -> None:
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
 
-    # Reject missing or wrong ADMIN_SECRET
-    bad = client.post("/api/admin/questions", json={})
-    assert bad.status_code in (401, 422)
+    # Reject unauthenticated requests to protected Studio endpoints
     unauth = client.post(
         "/api/admin/questions",
-        headers={"X-Admin-Secret": "wrong-secret"},
         json={
             "id": "x1",
             "subject_id": "dia12",
@@ -471,6 +504,14 @@ def test_catalog_has_content_flag_study_search_and_admin_auth(hub_env: InMemoryH
         },
     )
     assert unauth.status_code == 401
+    assert client.post("/api/importer/parse-text", json={"subject_id": "dia12", "raw_text": "x"}).status_code == 401
+    assert (
+        client.post(
+            "/api/rooms",
+            json={"subject_id": "dia12", "title": "Test", "duration_minutes": 10, "matrix": {"part1_mcq": 1}},
+        ).status_code
+        == 401
+    )
 
     _seed_sample_bank(client)
 
@@ -493,7 +534,7 @@ def test_catalog_has_content_flag_study_search_and_admin_auth(hub_env: InMemoryH
 # 3. EXAM ENGINE: /JOIN ANTI-LEAK, SHUFFLE, +5S DEADLINE, ANTI-DUP, LEADERBOARD
 # ==============================================================================
 def test_exam_join_no_answer_leak_shuffle_and_full_scoring(hub_env: InMemoryHubBacking) -> None:
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     _seed_sample_bank(client)
 
     room_res = client.post(
@@ -590,7 +631,7 @@ def test_exam_join_no_answer_leak_shuffle_and_full_scoring(hub_env: InMemoryHubB
 
 
 def test_exam_submit_late_over_5_seconds_rejected(hub_env: InMemoryHubBacking) -> None:
-    client = TestClient(app)
+    client = TestClient(app, base_url="https://testserver")
     _seed_sample_bank(client)
 
     room_code = client.post(
@@ -767,8 +808,9 @@ def test_wrong_bank_requires_two_consecutive_corrects_and_transfer_code(
 # ==============================================================================
 # 5. IMPORTER (.TXT, .DOCX, .PDF + LINE ERRORS) & ĐỊA LÍ 12 MIGRATION (80 Qs)
 # ==============================================================================
-def test_importer_vietnamese_parser_three_types_line_errors_and_docx_pdf() -> None:
-    client = TestClient(app)
+def test_importer_vietnamese_parser_three_types_line_errors_and_docx_pdf(hub_env: InMemoryHubBacking) -> None:
+    client = TestClient(app, base_url="https://testserver")
+    _login_studio_2fa(client)
 
     raw_text = """Bài 7: Dân số Việt Nam
 
@@ -914,3 +956,139 @@ def test_dia_li_12_migration_transforms_all_80_questions(tmp_path: Path) -> None
     with_media = [q for q in questions if q.media_assets]
     assert len(with_media) == 4
     assert all(q.media_assets[0].bucket == "exam-assets" for q in with_media)
+
+
+def test_studio_2fa_lockout_cookie_crud_logout_and_setup_cli(
+    hub_env: InMemoryHubBacking, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from services.svc_importer.scripts import setup_studio_2fa
+
+    client = TestClient(app, base_url="https://testserver")
+    assert client.get("/api/studio/auth/session").json() == {"authenticated": False, "expires_at": None}
+
+    valid_totp = pyotp.TOTP(TEST_STUDIO_TOTP_SECRET).now()
+    bad_totp = "000000" if valid_totp != "000000" else "999999"
+
+    # 5 failed attempts from attacker IP -> 6th locked with 429
+    for i in range(5):
+        payload = (
+            {"password": "wrong-password", "totp_code": valid_totp}
+            if i < 3
+            else {"password": TEST_STUDIO_PASSWORD, "totp_code": bad_totp}
+        )
+        r = client.post("/api/studio/auth/login", headers={"X-Forwarded-For": "203.0.113.9"}, json=payload)
+        assert r.status_code == 401
+
+    locked = client.post(
+        "/api/studio/auth/login",
+        headers={"X-Forwarded-For": "203.0.113.9"},
+        json={"password": TEST_STUDIO_PASSWORD, "totp_code": valid_totp},
+    )
+    assert locked.status_code == 429
+
+    # Owner login from clean IP succeeds and issues HttpOnly; Secure; SameSite=Strict cookie
+    ok = client.post(
+        "/api/studio/auth/login",
+        headers={"X-Forwarded-For": "198.51.100.2"},
+        json={"password": TEST_STUDIO_PASSWORD, "totp_code": valid_totp},
+    )
+    assert ok.status_code == 200
+    set_cookie = (ok.headers.get("set-cookie") or "").lower()
+    assert STUDIO_COOKIE_NAME in set_cookie
+    assert "httponly" in set_cookie
+    assert "secure" in set_cookie
+    assert "samesite=strict" in set_cookie
+    assert client.get("/api/studio/auth/session").json()["authenticated"] is True
+
+    # Replaying exact same TOTP code in the same 30s step is rejected
+    replay = client.post(
+        "/api/studio/auth/login",
+        headers={"X-Forwarded-For": "198.51.100.3"},
+        json={"password": TEST_STUDIO_PASSWORD, "totp_code": valid_totp},
+    )
+    assert replay.status_code == 401
+
+    # Authenticated POST -> PATCH -> DELETE on question bank
+    q_payload = {
+        "id": "dia-2fa-q1",
+        "subject_id": "dia12",
+        "question_type": "part3_short",
+        "chapter_tag": "Bài 7",
+        "prompt": "Kết quả -1,5 là gì?",
+        "core_point": "Ý cốt lõi",
+        "accepted_answers": ["-1,5"],
+    }
+    assert client.post("/api/admin/questions", json=q_payload).status_code == 200
+    q_payload["prompt"] = "Cập nhật câu hỏi?"
+    assert client.patch("/api/admin/questions/dia-2fa-q1", json=q_payload).status_code == 200
+    assert client.delete("/api/admin/questions/dia-2fa-q1").status_code == 200
+
+    # Logout immediately revokes the JWT token
+    raw_token = client.cookies.get(STUDIO_COOKIE_NAME)
+    assert raw_token
+    out = client.post("/api/studio/auth/logout")
+    assert out.status_code == 200
+    assert out.json()["authenticated"] is False
+    # Even if someone replays the old cookie header, revocation rejects it with 401
+    reused = client.post(
+        "/api/admin/questions",
+        headers={"Cookie": f"{STUDIO_COOKIE_NAME}={raw_token}"},
+        json=q_payload,
+    )
+    assert reused.status_code == 401
+
+    # Setup CLI generates valid .env secrets
+    exit_code = setup_studio_2fa.main(["--password", "StrongOwnerPass!2026"])
+    assert exit_code == 0
+    cli_out = capsys.readouterr().out
+    assert "STUDIO_ADMIN_PASSWORD_HASH=pbkdf2_sha256$" in cli_out
+    assert "STUDIO_TOTP_SECRET=" in cli_out
+    assert "STUDIO_JWT_SECRET=" in cli_out
+
+
+def test_backend_gzip_etag_304_bootstrap_and_ttl_invalidation(hub_env: InMemoryHubBacking) -> None:
+    client = TestClient(app, base_url="https://testserver")
+    _seed_sample_bank(client)
+
+    # 1. GET /api/subjects returns ETag + Cache-Control and honors If-None-Match -> 304
+    r1 = client.get("/api/subjects", headers={"Accept-Encoding": "gzip"})
+    assert r1.status_code == 200
+    assert "max-age=60" in (r1.headers.get("cache-control") or "")
+    etag = r1.headers.get("etag")
+    assert etag
+    r304 = client.get("/api/subjects", headers={"If-None-Match": etag})
+    assert r304.status_code == 304
+
+    # 2. GET /api/study/dia12/questions returns ETag + GZip for > 500B payload + 304
+    q1 = client.get("/api/study/dia12/questions", headers={"Accept-Encoding": "gzip"})
+    assert q1.status_code == 200
+    assert q1.headers.get("content-encoding") == "gzip"
+    q_etag = q1.headers.get("etag")
+    assert q_etag
+    q304 = client.get("/api/study/dia12/questions", headers={"If-None-Match": q_etag})
+    assert q304.status_code == 304
+
+    # 3. GET /api/bootstrap combines subjects + wrong_bank in 1 round-trip
+    boot = client.get("/api/bootstrap", params={"device_session_id": "dev-boot-1"})
+    assert boot.status_code == 200
+    body = boot.json()
+    assert len(body["subjects"]) >= 1
+    assert isinstance(body["wrong_bank"], list)
+    assert "server_now" in body
+
+    # 4. Admin write invalidates both question_bank and catalog TTL caches
+    new_q = {
+        "id": "dia-cache-bust",
+        "subject_id": "dia12",
+        "question_type": "part3_short",
+        "chapter_tag": "Bài 7",
+        "prompt": "Câu mới kiểm tra xóa cache?",
+        "core_point": "Ý cốt lõi",
+        "accepted_answers": ["2,75"],
+    }
+    assert client.post("/api/admin/questions", json=new_q).status_code == 200
+    q2 = client.get("/api/study/dia12/questions")
+    assert q2.json()["total"] == 5
+    assert q2.headers.get("etag") != q_etag
+    s2 = {s["slug"]: s for s in client.get("/api/subjects").json()}
+    assert s2["dia12"]["question_count"] == 5

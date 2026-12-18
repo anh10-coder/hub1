@@ -268,6 +268,10 @@ def test_api_health_and_mounted_routes() -> None:
         "/api/subjects",
         "/api/study/{subject_slug}/questions",
         "/api/admin/questions",
+        "/api/admin/questions/{question_id}",
+        "/api/studio/auth/login",
+        "/api/studio/auth/logout",
+        "/api/studio/auth/session",
         "/api/rooms",
         "/api/rooms/{code}/join",
         "/api/attempts/{attempt_id}/telemetry",
@@ -311,12 +315,13 @@ def test_api_cors_restricts_origins() -> None:
         headers={
             "Origin": "http://127.0.0.1:5500",
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "Content-Type, X-Admin-Secret",
+            "Access-Control-Request-Headers": "Content-Type",
         },
     )
     assert allowed.status_code == 200
     assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5500"
-    assert "x-admin-secret" in (allowed.headers.get("access-control-allow-headers") or "").lower()
+    assert allowed.headers.get("access-control-allow-credentials") == "true"
+    assert "content-type" in (allowed.headers.get("access-control-allow-headers") or "").lower()
 
     blocked = client.options(
         "/api/health",
@@ -361,6 +366,13 @@ def test_frontend_apps_hygiene_and_web_exam_isolation() -> None:
         if f.is_file():
             assert f.suffix.lower() not in forbidden_exts, f"Forbidden media in apps/: {f}"
             assert f.name != "questions.js", f"Forbidden question bank in apps/: {f}"
+            if f.suffix.lower() in {".html", ".js"}:
+                src = f.read_text(encoding="utf-8")
+                for removed in ("bindFullscreen", "data-fullscreen-btn", "combo-dialog", "COMBO_CACHE_KEY", "sea-storm.mp4"):
+                    assert removed not in src, f"Removed feature '{removed}' found in {f}"
+
+    gear_src = (apps_dir / "shared-ui" / "gear-dial.js").read_text(encoding="utf-8")
+    assert "motion.js" not in gear_src and "ambient-audio-bar.js" not in gear_src
 
     exam_files = list((apps_dir / "web-exam").glob("*"))
     assert len(exam_files) >= 2

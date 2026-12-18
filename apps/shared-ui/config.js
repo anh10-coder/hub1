@@ -9,7 +9,7 @@ const isLocalHost =
 
 export const API_BASE_URL = (
   runtimeOverride.API_BASE_URL ||
-  (isLocalHost ? "http://127.0.0.1:8000" : "https://hub1-zeta.vercel.app")
+  (isLocalHost ? `http://${window.location.hostname}:8000` : "https://hub1-zeta.vercel.app")
 ).replace(/\/+$/, "");
 
 export const STORAGE_CDN_URL = (

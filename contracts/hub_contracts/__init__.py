@@ -47,6 +47,20 @@ from .questions import (
     score_part2_tf4,
     strip_vietnamese_accents,
 )
+from .studio_auth import (
+    STUDIO_COOKIE_NAME,
+    STUDIO_SESSION_TTL,
+    StudioLoginRequest,
+    StudioSessionResponse,
+    clear_revoked_jwts,
+    create_studio_jwt,
+    get_studio_jwt_secret,
+    hash_master_password,
+    is_jwt_revoked,
+    revoke_studio_jwt,
+    verify_master_password,
+    verify_studio_jwt,
+)
 
 __all__ = [
     "AnswerPayload",
@@ -74,6 +88,10 @@ __all__ = [
     "QuestionType",
     "RecordOutcomesRequest",
     "RoomLeaderboardResponse",
+    "STUDIO_COOKIE_NAME",
+    "STUDIO_SESSION_TTL",
+    "StudioLoginRequest",
+    "StudioSessionResponse",
     "StudyQuestionPage",
     "SubjectComboPayload",
     "SubjectSummary",
@@ -86,8 +104,16 @@ __all__ = [
     "TransferCodeCreateRequest",
     "TransferCodeResponse",
     "WrongBankItem",
+    "clear_revoked_jwts",
+    "create_studio_jwt",
+    "get_studio_jwt_secret",
+    "hash_master_password",
+    "is_jwt_revoked",
     "is_short_answer_correct",
     "normalize_short_answer",
+    "revoke_studio_jwt",
     "score_part2_tf4",
     "strip_vietnamese_accents",
+    "verify_master_password",
+    "verify_studio_jwt",
 ]

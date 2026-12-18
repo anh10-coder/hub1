@@ -7,13 +7,36 @@ Sources:
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+import hashlib
+import json
+import os
+import time
+
+from fastapi import APIRouter, Request, Response, status
 from psycopg.rows import dict_row
 
 from contracts.hub_contracts import SubjectSummary
 from databases.connection import get_connection
 
 router = APIRouter(prefix="/api", tags=["catalog"])
+
+# shortcut: in-memory TTL cache for V1 Vercel serverless to avoid repeated cold DB round-trips;
+# move to Vercel Runtime Cache / Redis when scaling across many concurrent instances.
+_CACHE_ENTRY: dict[str, object] = {"loader_id": 0, "expires_at": 0.0, "data": None, "etag": ""}
+_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300"
+
+
+def invalidate_catalog_cache() -> None:
+    _CACHE_ENTRY["expires_at"] = 0.0
+    _CACHE_ENTRY["data"] = None
+    _CACHE_ENTRY["etag"] = ""
+
+
+def _cache_ttl() -> float:
+    try:
+        return max(0.0, float(os.getenv("API_TTL_CACHE_SECONDS", "60")))
+    except ValueError:
+        return 60.0
 
 
 def _fetch_subject_rows() -> list[dict[str, object]]:
@@ -37,10 +60,20 @@ def _fetch_subject_rows() -> list[dict[str, object]]:
         return list(cur.fetchall())
 
 
-@router.get("/subjects", response_model=list[SubjectSummary])
-def list_subjects() -> list[SubjectSummary]:
+def get_cached_subjects() -> tuple[list[SubjectSummary], str]:
+    now = time.monotonic()
+    ttl = _cache_ttl()
+    loader_id = id(_fetch_subject_rows)
+    if (
+        ttl > 0
+        and _CACHE_ENTRY["data"] is not None
+        and _CACHE_ENTRY["loader_id"] == loader_id
+        and now < float(_CACHE_ENTRY["expires_at"])
+    ):
+        return _CACHE_ENTRY["data"], str(_CACHE_ENTRY["etag"])  # type: ignore[return-value]
+
     rows = _fetch_subject_rows()
-    return [
+    items = [
         SubjectSummary(
             slug=str(row["slug"]),
             name=str(row["name"]),
@@ -52,3 +85,23 @@ def list_subjects() -> list[SubjectSummary]:
         )
         for row in rows
     ]
+    digest = hashlib.sha256(
+        json.dumps([i.model_dump() for i in items], sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:16]
+    etag = f'W/"{digest}"'
+    if ttl > 0:
+        _CACHE_ENTRY["loader_id"] = loader_id
+        _CACHE_ENTRY["expires_at"] = now + ttl
+        _CACHE_ENTRY["data"] = items
+        _CACHE_ENTRY["etag"] = etag
+    return items, etag
+
+
+@router.get("/subjects", response_model=list[SubjectSummary])
+def list_subjects(request: Request, response: Response) -> list[SubjectSummary] | Response:
+    items, etag = get_cached_subjects()
+    response.headers["Cache-Control"] = _CACHE_CONTROL
+    response.headers["ETag"] = etag
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag, "Cache-Control": _CACHE_CONTROL})
+    return items

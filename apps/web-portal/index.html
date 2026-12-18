@@ -3,45 +3,51 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HUB v2 — Cổng Luyện Đề Cương & Thi Trực Tuyến Lớp 12</title>
+  <title>HUB v2 — Cổng Luyện Đề Cương &amp; Thi Trực Tuyến Lớp 12</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
-  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t==="ambient")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="../shared-ui/tokens.css">
   <style>
-    .portal-grid {
+    .hero {
       display: grid;
       grid-template-columns: 1fr;
-      gap: var(--sp-5);
-      align-items: start;
+      gap: var(--sp-6);
+      align-items: center;
+      padding: var(--sp-6);
+      border-radius: var(--r-xl);
+      background: var(--grad-hero);
+      color: var(--on-grad);
+      box-shadow: var(--shadow-md);
     }
-    @media (min-width: 960px) {
-      .portal-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    @media (min-width: 900px) {
+      .hero {
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        padding: var(--sp-8);
+      }
     }
-    .subject-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--sp-3);
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--r-pill);
+      background: oklch(0 0 0 / 0.18);
+      border: 1px solid oklch(1 0 0 / 0.22);
+      color: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
     }
-    @media (min-width: 560px) {
-      .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    .subject-card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: var(--sp-3);
-      padding: var(--sp-4);
-      border-radius: var(--r-md);
-      border: 1px solid var(--border);
+    .join-card {
       background: var(--surface);
-      text-decoration: none;
       color: var(--text);
-      transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+      border-radius: var(--r-lg);
+      padding: var(--sp-5);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
     }
-    .subject-card:hover { border-color: var(--primary); background: var(--surface-alt); }
     .code-input {
       font-family: var(--font-mono);
       font-size: 1.5rem;
@@ -51,150 +57,146 @@
       text-transform: uppercase;
       min-height: 54px;
     }
-    .combo-grid {
+    .bento-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--sp-2);
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: var(--sp-4);
     }
-    .combo-chip {
+    .subject-card {
+      position: relative;
+      overflow: hidden;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       justify-content: space-between;
-      gap: var(--sp-2);
-      min-height: 44px;
-      padding: var(--sp-2) var(--sp-3);
-      border-radius: var(--r-md);
+      gap: var(--sp-3);
+      padding: calc(var(--sp-4) + 4px) var(--sp-4) var(--sp-4);
+      border-radius: var(--r-lg);
       border: 1px solid var(--border);
       background: var(--surface);
-      cursor: pointer;
-      text-align: left;
-      font-weight: 600;
-      font-size: 0.875rem;
+      text-decoration: none;
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
     }
-    .combo-chip[aria-pressed="true"] {
+    .subject-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: oklch(0.62 var(--stripe-c) var(--hue, 270));
+    }
+    .subject-card:hover {
       border-color: var(--primary);
-      background: var(--primary-soft);
-      color: var(--primary);
+    }
+    .ring-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: inline-grid;
+      place-items: center;
+    }
+    .ring-wrap svg { display: block; }
+    .ring-pct {
+      position: absolute;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .debt-tile {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-4);
     }
   </style>
 </head>
-<body>
+<body class="has-gear-dial">
   <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="./index.html">
-        <span class="brand-badge">HUB v2</span>
-        <span>Ôn Thi THPT 12</span>
-      </a>
-      <div class="toolbar-group">
-        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
-        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
-        <a class="btn" href="../web-studio/index.html" id="nav-studio-link">Studio</a>
-      </div>
-    </div>
-  </header>
-
-  <main id="main-content" class="container stack">
-    <div class="row-between">
-      <div class="stack-sm">
-        <h1>Không gian ôn thi lớp 12</h1>
-        <p class="text-muted">Chọn môn để luyện đề cương hoặc nhập mã 6 ký tự vào phòng thi trực tuyến.</p>
-      </div>
-      <ambient-audio-bar></ambient-audio-bar>
-    </div>
-
+  <main id="main-content" class="container stack-lg">
     <div id="portal-alert" role="status" aria-live="polite" hidden></div>
 
-    <div class="portal-grid">
-      <!-- PHÂN KHU 1 (NỔI BẬT TRÊN ĐẦU): VÀO PHÒNG THI TRỰC TUYẾN -->
-      <section class="card stack" aria-labelledby="exam-zone-title">
+    <!-- HERO: THÀNH TÍCH HỌC TẬP + VÀO PHÒNG THI TRỰC TUYẾN -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="stack">
+        <div class="stack-xs">
+          <span class="eyebrow">Ôn thi THPT 2025+</span>
+          <h1 class="display" id="hero-title">Sẵn sàng bứt phá hôm nay?</h1>
+        </div>
         <div class="row" style="gap: 8px;">
-          <span id="icon-exam"></span>
-          <h2 id="exam-zone-title">Vào Phòng Thi Trực Tuyến</h2>
+          <span class="stat-chip">
+            <span id="stat-flame-icon"></span>
+            <strong class="mono" id="stat-streak">0</strong>
+            <span>ngày liên tiếp</span>
+          </span>
+          <span class="stat-chip">
+            <span id="stat-target-icon"></span>
+            <strong class="mono" id="stat-practiced">0</strong>
+            <span>câu đã luyện</span>
+          </span>
+          <span class="stat-chip">
+            <span id="stat-alert-icon"></span>
+            <strong class="mono" id="stat-debt">0</strong>
+            <span>câu đang nợ</span>
+          </span>
         </div>
-        <p class="text-muted">
-          Phòng thi cô lập hoàn toàn, đồng hồ theo giờ máy chủ, chấm tự động đủ 3 phần THPT mới. Không cần đăng nhập.
+      </div>
+
+      <form id="join-room-form" class="join-card stack" novalidate>
+        <div class="stack-sm">
+          <label for="room-code-input" class="row" style="gap: 8px; font-weight: 700;">
+            <span id="join-exam-icon"></span>
+            <span>Mã phòng thi (6 ký tự)</span>
+          </label>
+          <input
+            id="room-code-input"
+            name="code"
+            class="input code-input"
+            type="text"
+            maxlength="6"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="VD: A7K9P2"
+            aria-describedby="room-code-error"
+            required
+          >
+          <p id="room-code-error" class="text-muted" style="font-size: 0.85rem; color: var(--danger);" role="alert" hidden></p>
+        </div>
+        <button type="submit" id="join-room-btn" class="btn btn-accent btn-lg" style="width: 100%;">
+          Vào phòng thi →
+        </button>
+        <p class="text-muted" style="font-size: 0.8rem; text-align: center;">
+          Không cần đăng nhập · Đồng hồ theo giờ máy chủ
         </p>
+      </form>
+    </section>
 
-        <form id="join-room-form" class="stack" novalidate>
-          <div class="stack-sm">
-            <label for="room-code-input" style="font-weight: 600;">Mã phòng thi (6 ký tự)</label>
-            <input
-              id="room-code-input"
-              name="code"
-              class="input code-input"
-              type="text"
-              maxlength="6"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="VD: A7K9P2"
-              aria-describedby="room-code-error"
-              required
-            >
-            <p id="room-code-error" class="text-muted" style="font-size: 0.85rem; color: var(--danger);" role="alert" hidden></p>
-          </div>
-          <button type="submit" id="join-room-btn" class="btn btn-primary" style="width: 100%;">
-            Vào phòng thi ngay
-          </button>
-        </form>
+    <!-- DANH SÁCH CÁC MÔN ĐÃ CÓ ĐỀ THẬT -->
+    <section class="stack" aria-labelledby="subjects-title">
+      <div class="stack-xs">
+        <span class="eyebrow text-muted">Ngân hàng môn học</span>
+        <h2 id="subjects-title">Luyện đề cương</h2>
+      </div>
 
-        <div class="callout" style="font-size: 0.875rem;">
-          <strong>Lưu ý thi thật:</strong> Hệ thống đếm số lần rời tab và khóa nộp bài sau khi hết giờ máy chủ (trễ mạng tối đa 5 giây).
-        </div>
-      </section>
+      <div id="subjects-container" class="bento-grid" aria-busy="true">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </section>
 
-      <!-- PHÂN KHU 2: LƯỚI BENTO 4 MÔN & SỔ NỢ -->
-      <section class="card stack" aria-labelledby="study-zone-title">
-        <div class="row-between">
-          <div class="row" style="gap: 8px;">
-            <span id="icon-study"></span>
-            <h2 id="study-zone-title">Luyện Đề Cương</h2>
-          </div>
-          <div class="row" style="gap: 8px;">
-            <span id="total-debt-badge" class="badge badge-warn">Đang tải...</span>
-            <button type="button" id="edit-combo-btn" class="btn" style="min-height: 38px; padding: 0 12px; font-size: 0.85rem;">
-              Tổ hợp 4 môn
-            </button>
-          </div>
-        </div>
-
-        <div id="subjects-container" class="subject-grid" aria-busy="true">
-          <div class="skeleton"></div>
-          <div class="skeleton"></div>
-        </div>
-
-        <p id="hidden-empty-note" class="text-muted" style="font-size: 0.85rem;" hidden></p>
-
-        <div class="row-between" style="border-top: 1px solid var(--border); padding-top: var(--sp-3);">
-          <a class="btn btn-primary" href="../web-study/index.html?mode=practice&debt=1" id="clear-debt-cta">
-            Dọn sổ nợ câu sai
-          </a>
-          <a class="btn btn-ghost" href="../web-study/index.html">Mở trang Luyện Đề Cương →</a>
-        </div>
-      </section>
-    </div>
+    <!-- Ô SỔ NỢ CÂU SAI -->
+    <section class="card debt-tile" aria-labelledby="debt-title">
+      <div class="stack-xs">
+        <h2 id="debt-title">Sổ nợ câu sai</h2>
+        <p id="debt-desc" class="text-muted">Đang kiểm tra Sổ nợ câu sai...</p>
+      </div>
+      <a class="btn btn-primary" href="../web-study/index.html?mode=practice&debt=1" id="clear-debt-cta">
+        Dọn nợ ngay
+      </a>
+    </section>
   </main>
-
-  <!-- MODAL CHỌN TỔ HỢP 4 MÔN TRỌNG TÂM -->
-  <dialog id="combo-dialog" class="hub-dialog" aria-labelledby="combo-dialog-title">
-    <form method="dialog" class="stack" style="padding: var(--sp-5);" id="combo-form">
-      <div class="row-between">
-        <h2 id="combo-dialog-title">Chọn Tổ hợp 4 môn trọng tâm</h2>
-        <span id="combo-counter" class="badge badge-primary">0 / 4 môn</span>
-      </div>
-      <p class="text-muted" style="font-size: 0.9rem;">
-        Chọn đúng 4 môn thi tốt nghiệp của bạn để ghim lên trang chính (các môn chưa có dữ liệu sẽ tự động ẩn cho đến khi được xuất bản).
-      </p>
-      <div id="combo-list" class="combo-grid"></div>
-      <p id="combo-error" style="color: var(--danger); font-size: 0.875rem;" role="alert" hidden></p>
-      <div class="row-between" style="padding-top: var(--sp-2);">
-        <button type="button" id="combo-cancel-btn" class="btn btn-ghost">Để sau</button>
-        <button type="submit" id="combo-save-btn" class="btn btn-primary" disabled>Lưu 4 môn trọng tâm</button>
-      </div>
-    </form>
-  </dialog>
 
   <script type="module" src="../shared-ui/ambient-audio-bar.js"></script>
   <script type="module" src="./portal.js"></script>

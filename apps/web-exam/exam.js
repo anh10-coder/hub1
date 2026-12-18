@@ -1,27 +1,28 @@
 /**
  * HUB v2 Isolated Live Exam Controller.
- * Strictly imports ONLY config.js and core.js — zero audio, zero motion, zero study/studio code.
+ * Strictly imports ONLY config.js, core.js, gear-dial.js (examSafe), and short-answer-4box.js.
+ * Zero audio, zero external animation library, zero study/studio code.
  */
 
 import { LEADERBOARD_POLL_INTERVAL_MS } from "../shared-ui/config.js";
 import {
   ICONS,
   apiFetch,
-  bindFullscreen,
   escapeHtml,
   getDeviceSessionId,
   initSplash,
-  initTheme,
   renderMath,
   renderPromptHtml,
 } from "../shared-ui/core.js";
+import { mountGearDial } from "../shared-ui/gear-dial.js";
+import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js";
 
 const deviceId = getDeviceSessionId();
-const urlParams = new URLSearchParams(window.location.search);
+const el = {};
 
 const state = {
   stage: "lobby", // lobby | active | result
-  roomCode: (urlParams.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+  roomCode: "",
   attemptId: "",
   title: "",
   studentName: "",
@@ -41,26 +42,29 @@ const state = {
   leaderboard: null,
 };
 
-const el = {
-  headerTitle: document.getElementById("header-room-title"),
-  tabBadge: document.getElementById("live-tab-badge"),
-  timer: document.getElementById("live-timer"),
-  tabWarn: document.getElementById("tab-warning-banner"),
-  errBox: document.getElementById("exam-error"),
-  lobbyView: document.getElementById("lobby-view"),
-  activeView: document.getElementById("active-view"),
-  resultView: document.getElementById("result-view"),
-  lobbyCode: document.getElementById("lobby-code"),
-  lobbyName: document.getElementById("lobby-name"),
-  lobbyBtn: document.getElementById("lobby-submit-btn"),
-  stage: document.getElementById("question-stage"),
-  map: document.getElementById("question-map"),
-  progress: document.getElementById("answered-progress"),
-  flagBtn: document.getElementById("flag-q-btn"),
-  prevBtn: document.getElementById("prev-q-btn"),
-  nextBtn: document.getElementById("next-q-btn"),
-  submitBtn: document.getElementById("submit-exam-btn"),
-};
+function refreshExamDomRefs() {
+  Object.assign(el, {
+    liveStrip: document.getElementById("exam-live-strip"),
+    headerTitle: document.getElementById("header-room-title"),
+    tabBadge: document.getElementById("live-tab-badge"),
+    timer: document.getElementById("live-timer"),
+    tabWarn: document.getElementById("tab-warning-banner"),
+    errBox: document.getElementById("exam-error"),
+    lobbyView: document.getElementById("lobby-view"),
+    activeView: document.getElementById("active-view"),
+    resultView: document.getElementById("result-view"),
+    lobbyCode: document.getElementById("lobby-code"),
+    lobbyName: document.getElementById("lobby-name"),
+    lobbyBtn: document.getElementById("lobby-submit-btn"),
+    stage: document.getElementById("question-stage"),
+    map: document.getElementById("question-map"),
+    progress: document.getElementById("answered-progress"),
+    flagBtn: document.getElementById("flag-q-btn"),
+    prevBtn: document.getElementById("prev-q-btn"),
+    nextBtn: document.getElementById("next-q-btn"),
+    submitBtn: document.getElementById("submit-exam-btn"),
+  });
+}
 
 const TYPE_LABEL = {
   part1_mcq: "Phần I · Trắc nghiệm",
@@ -88,9 +92,11 @@ function formatDuration(sec) {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-function renderMap() {
+let gearDial = null;
+
+function buildMapButtonsHtml() {
   let done = 0;
-  el.map.innerHTML = state.questions
+  const html = state.questions
     .map((q, idx) => {
       const answered = isQuestionAnswered(q);
       if (answered) done++;
@@ -105,7 +111,18 @@ function renderMap() {
       return `<button type="button" class="${cls}" data-jump="${idx}" aria-label="Câu ${idx + 1}${answered ? ", đã làm" : ", chưa làm"}${flagged ? ", đã cắm cờ" : ""}">${idx + 1}</button>`;
     })
     .join("");
+  return { html, done };
+}
+
+function renderMap() {
+  const { html, done } = buildMapButtonsHtml();
+  el.map.innerHTML = html;
   el.progress.textContent = `${done}/${state.questions.length}`;
+
+  const gearMapHost = gearDial?.getPanel("exam-map")?.querySelector("[data-gear-exam-map]");
+  if (gearMapHost) gearMapHost.innerHTML = html;
+  const gearSubmitMeta = gearDial?.getPanel("exam-submit")?.querySelector("[data-gear-submit-meta]");
+  if (gearSubmitMeta) gearSubmitMeta.textContent = `Đã hoàn thành ${done} / ${state.questions.length} câu`;
 }
 
 async function renderActiveQuestion() {
@@ -141,13 +158,7 @@ async function renderActiveQuestion() {
       )
       .join("")}</div>`;
   } else {
-    inputHtml = `
-      <div class="stack-sm">
-        <label for="exam-short-input" style="font-weight: 600;">Nhập câu trả lời ngắn ${q.unit ? `(${escapeHtml(q.unit)})` : ""}</label>
-        <input id="exam-short-input" class="input mono" type="text" inputmode="decimal" maxlength="128" autocomplete="off"
-               value="${escapeHtml(ans.short_answer || "")}" placeholder="Nhập số hoặc từ ngắn (VD: 1,5)">
-      </div>
-    `;
+    inputHtml = `<div id="exam-4box-host"></div>`;
   }
 
   el.stage.innerHTML = `
@@ -186,11 +197,15 @@ async function renderActiveQuestion() {
       renderActiveQuestion();
     });
   });
-  const shortEl = document.getElementById("exam-short-input");
-  if (shortEl) {
-    shortEl.addEventListener("input", () => {
-      state.answers.set(q.id, { question_type: "part3_short", short_answer: shortEl.value });
-      renderMap();
+  const shortHost = document.getElementById("exam-4box-host");
+  if (shortHost) {
+    mountShortAnswer4Box(shortHost, {
+      value: ans.short_answer || "",
+      unit: q.unit || "",
+      onChange: (val) => {
+        state.answers.set(q.id, { question_type: "part3_short", short_answer: val });
+        renderMap();
+      },
     });
   }
 }
@@ -278,9 +293,11 @@ async function submitExam(autoSubmit = false) {
     state.stage = "result";
     state.result = res;
     el.activeView.hidden = true;
+    el.liveStrip.hidden = true;
     el.timer.hidden = true;
     el.tabWarn.hidden = true;
     el.resultView.hidden = false;
+    gearDial?.setLocked(false);
     await renderResults();
     startLeaderboardPolling();
   } catch (err) {
@@ -563,9 +580,11 @@ function bindEvents() {
       state.currentIndex = 0;
 
       el.headerTitle.textContent = `${joined.title} (${joined.room_code})`;
+      el.liveStrip.hidden = false;
       el.lobbyView.hidden = true;
       el.activeView.hidden = false;
       el.tabBadge.hidden = false;
+      gearDial?.setLocked(true);
       startServerTimer();
       await renderActiveQuestion();
     } catch (err) {
@@ -628,16 +647,89 @@ function bindEvents() {
   };
   window.addEventListener("pagehide", stopTimers);
   window.addEventListener("beforeunload", stopTimers);
+  return () => {
+    stopTimers();
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    window.removeEventListener("pagehide", stopTimers);
+    window.removeEventListener("beforeunload", stopTimers);
+  };
 }
 
-function init() {
-  initTheme("[data-theme-switcher]", { examSafe: true });
-  initSplash();
-  bindFullscreen();
-  const fsBtn = document.querySelector("[data-fullscreen-btn]");
-  if (fsBtn) fsBtn.innerHTML = ICONS.fullscreen;
+export async function mountView({ params = new URLSearchParams(window.location.search), gearDial: sharedDial = null } = {}) {
+  refreshExamDomRefs();
+  state.stage = "lobby";
+  state.roomCode = (params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  state.attemptId = "";
+  state.questions = [];
+  state.answers.clear();
+  state.flags.clear();
+  state.tabSwitches = 0;
+  state.submitting = false;
+  state.roomClosed = false;
+  state.result = null;
+  state.leaderboard = null;
+
+  const examContextSlots = [
+    {
+      id: "exam-map",
+      label: "Bản đồ câu",
+      icon: ICONS.map,
+      onlyWhenLocked: true,
+      render(panel) {
+        panel.innerHTML = `
+          <span class="customizer-label">Chạm 1 lần để nhảy câu</span>
+          <div class="q-map-grid" data-gear-exam-map></div>
+        `;
+        panel.addEventListener("click", (ev) => {
+          const btn = ev.target.closest("[data-jump]");
+          if (!btn) return;
+          state.currentIndex = Number(btn.dataset.jump);
+          gearDial?.close?.();
+          renderActiveQuestion();
+        });
+      },
+    },
+    {
+      id: "exam-submit",
+      label: "Nộp bài",
+      icon: ICONS.send,
+      onlyWhenLocked: true,
+      render(panel) {
+        panel.innerHTML = `
+          <span class="customizer-label">Kết thúc &amp; chấm điểm</span>
+          <p class="text-muted" data-gear-submit-meta style="font-size:0.85rem;"></p>
+          <button type="button" class="btn btn-ok" data-gear-do-submit style="width:100%;">Nộp bài thi ngay</button>
+        `;
+        panel.querySelector("[data-gear-do-submit]").addEventListener("click", () => {
+          gearDial?.close?.();
+          submitExam(false);
+        });
+      },
+    },
+  ];
+
+  if (sharedDial) {
+    gearDial = sharedDial;
+    gearDial.setLocked?.(false);
+    gearDial.setContextSlots?.(examContextSlots);
+  } else {
+    gearDial = mountGearDial({
+      active: "exam",
+      examSafe: true,
+      examLocked: false,
+      contextSlots: examContextSlots,
+    });
+  }
+
   document.getElementById("download-card-btn").innerHTML = `${ICONS.download}<span>Tải ảnh (.png)</span>`;
-  bindEvents();
+  const cleanupListeners = bindEvents();
+  return () => {
+    cleanupListeners();
+    gearDial?.setLocked?.(false);
+  };
 }
 
-init();
+if (typeof window !== "undefined" && window.location.pathname.includes("/web-exam/")) {
+  initSplash();
+  mountView({ params: new URLSearchParams(window.location.search) });
+}

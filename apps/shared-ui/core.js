@@ -11,14 +11,15 @@ import { API_BASE_URL, STORAGE_CDN_URL } from "./config.js";
 const THEME_KEY = "hub_v2_theme";
 const FONT_SCALE_KEY = "hub_v2_font_scale";
 const DEVICE_KEY = "hub_v2_device_session_id";
-const ALL_THEMES = [
-  ["paper", "Giấy thi"],
-  ["night", "Ôn đêm"],
-  ["sepia", "Sách giấy"],
+const ACTIVITY_KEY = "hub_v2_activity";
+
+export const THEME_OPTIONS = [
+  ["paper", "Sáng"],
+  ["night", "Đêm"],
+  ["sepia", "Ấm"],
   ["focus", "Tập trung"],
-  ["ambient", "Cảm hứng"],
 ];
-const EXAM_SAFE_THEME_IDS = new Set(["paper", "night", "focus"]);
+export const EXAM_SAFE_THEME_IDS = new Set(["paper", "night", "focus"]);
 const VALID_FONT_SCALES = ["sm", "md", "lg"];
 
 const KATEX_VERSION = "0.16.11";
@@ -31,7 +32,12 @@ export const ICONS = {
   book: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
   exam: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h4"/></svg>`,
   studio: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
-  fullscreen: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>`,
+  gear: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+  map: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>`,
+  send: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
+  lock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  logout: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
   check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
   alert: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
   flag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
@@ -40,6 +46,9 @@ export const ICONS = {
   audio: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
   clock: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
   palette: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+  home: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+  flame: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+  target: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
 };
 
 export function applyFontScale(scale) {
@@ -53,7 +62,7 @@ export function applyFontScale(scale) {
 }
 
 export function applyTheme(theme, { examSafe = false, persist = true } = {}) {
-  const allowedIds = examSafe ? EXAM_SAFE_THEME_IDS : new Set(ALL_THEMES.map(([id]) => id));
+  const allowedIds = examSafe ? EXAM_SAFE_THEME_IDS : new Set(THEME_OPTIONS.map(([id]) => id));
   const next = allowedIds.has(theme) ? theme : "paper";
   document.documentElement.setAttribute("data-theme", next);
   if (persist) {
@@ -65,20 +74,26 @@ export function applyTheme(theme, { examSafe = false, persist = true } = {}) {
   return next;
 }
 
-export function initTheme(containerSelector = "[data-theme-switcher]", options = {}) {
-  const examSafe = Boolean(options.examSafe);
-  const onPopoverOpen = typeof options.onPopoverOpen === "function" ? options.onPopoverOpen : null;
+export function restoreAppearance({ examSafe = false } = {}) {
   let savedTheme = "paper";
   let savedScale = "md";
   try {
     savedTheme = localStorage.getItem(THEME_KEY) || "paper";
     savedScale = localStorage.getItem(FONT_SCALE_KEY) || "md";
   } catch {}
-  const activeTheme = applyTheme(savedTheme, { examSafe, persist: false });
-  const activeScale = applyFontScale(savedScale);
+  return {
+    theme: applyTheme(savedTheme, { examSafe, persist: false }),
+    scale: applyFontScale(savedScale),
+  };
+}
+
+export function initTheme(containerSelector = "[data-theme-switcher]", options = {}) {
+  const examSafe = Boolean(options.examSafe);
+  const onPopoverOpen = typeof options.onPopoverOpen === "function" ? options.onPopoverOpen : null;
+  const { theme: activeTheme, scale: activeScale } = restoreAppearance({ examSafe });
   const themeChoices = examSafe
-    ? ALL_THEMES.filter(([id]) => EXAM_SAFE_THEME_IDS.has(id))
-    : ALL_THEMES;
+    ? THEME_OPTIONS.filter(([id]) => EXAM_SAFE_THEME_IDS.has(id))
+    : THEME_OPTIONS;
 
   document.querySelectorAll(containerSelector).forEach((el) => {
     el.innerHTML = `
@@ -146,28 +161,6 @@ export function initSplash(splashId = "hub-splash") {
   setTimeout(hide, reduced ? 0 : 180);
 }
 
-export function bindFullscreen(buttonSelector = "[data-fullscreen-btn]") {
-  const btn = document.querySelector(buttonSelector);
-  if (!btn) return;
-  if (!document.documentElement.requestFullscreen) {
-    btn.hidden = true;
-    return;
-  }
-  const sync = () => {
-    const active = Boolean(document.fullscreenElement);
-    btn.setAttribute("aria-pressed", String(active));
-    btn.title = active ? "Thoát toàn màn hình" : "Toàn màn hình";
-  };
-  btn.addEventListener("click", async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {}
-  });
-  document.addEventListener("fullscreenchange", sync);
-  sync();
-}
-
 export function getDeviceSessionId() {
   try {
     let id = localStorage.getItem(DEVICE_KEY);
@@ -181,13 +174,17 @@ export function getDeviceSessionId() {
   }
 }
 
-export async function apiFetch(path, options = {}) {
+export async function apiFetchWithMeta(path, options = {}) {
   const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { credentials: "include", ...options, headers });
+  const etag = res.headers.get("etag") || "";
+  if (res.status === 304) {
+    return { status: 304, data: null, etag };
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { detail: text }; }
@@ -198,7 +195,23 @@ export async function apiFetch(path, options = {}) {
     err.data = data;
     throw err;
   }
+  return { status: res.status, data, etag };
+}
+
+export async function apiFetch(path, options = {}) {
+  const { data } = await apiFetchWithMeta(path, options);
   return data;
+}
+
+export function stripVietnameseAccents(text) {
+  return String(text ?? "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
 
 export function escapeHtml(raw) {
@@ -304,20 +317,163 @@ function ensureKatexLoaded() {
 }
 
 const MATH_DELIMITER_RE = /\$\$[\s\S]+?\$\$|\$[^$\n]+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
+const MATH_TOKEN_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$\n]+\$|\\\([\s\S]+?\\\))/g;
+const katexMemo = new Map();
+
+function renderMathTokenMemoized(token) {
+  const hit = katexMemo.get(token);
+  if (hit !== undefined) return hit;
+  if (typeof window.katex?.renderToString !== "function") return null;
+
+  let displayMode = false;
+  let expr = token;
+  if (token.startsWith("$$") && token.endsWith("$$")) {
+    displayMode = true;
+    expr = token.slice(2, -2);
+  } else if (token.startsWith("\\[") && token.endsWith("\\]")) {
+    displayMode = true;
+    expr = token.slice(2, -2);
+  } else if (token.startsWith("\\(") && token.endsWith("\\)")) {
+    expr = token.slice(2, -2);
+  } else if (token.startsWith("$") && token.endsWith("$")) {
+    expr = token.slice(1, -1);
+  }
+
+  try {
+    const html = window.katex.renderToString(expr, { displayMode, throwOnError: false });
+    if (katexMemo.size > 1500) katexMemo.clear();
+    katexMemo.set(token, html);
+    return html;
+  } catch {
+    return null;
+  }
+}
+
+export async function prewarmMath(texts = []) {
+  const joined = texts.filter(Boolean).join("\n");
+  if (!MATH_DELIMITER_RE.test(joined)) return;
+  const loaded = await ensureKatexLoaded();
+  if (!loaded || typeof window.katex?.renderToString !== "function") return;
+  for (const m of joined.matchAll(MATH_TOKEN_RE)) {
+    renderMathTokenMemoized(m[0]);
+  }
+}
 
 export async function renderMath(rootEl) {
   if (!rootEl) return;
   if (!MATH_DELIMITER_RE.test(rootEl.textContent || "")) return;
   const loaded = await ensureKatexLoaded();
-  if (!loaded || typeof window.renderMathInElement !== "function") return;
-  window.renderMathInElement(rootEl, {
-    delimiters: [
-      { left: "$$", right: "$$", display: true },
-      { left: "$", right: "$", display: false },
-      { left: "\\(", right: "\\)", display: false },
-      { left: "\\[", right: "\\]", display: true },
-    ],
-    ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
-    throwOnError: false,
-  });
+  if (!loaded) return;
+
+  // Fast memoized path using katex.renderToString (avoids re-parsing cached formulas)
+  if (typeof window.katex?.renderToString === "function") {
+    const skipTags = new Set(["SCRIPT", "NOSCRIPT", "STYLE", "TEXTAREA", "PRE", "CODE"]);
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || skipTags.has(parent.tagName) || parent.closest(".katex")) continue;
+      if (MATH_DELIMITER_RE.test(node.nodeValue || "")) textNodes.push(node);
+    }
+    for (const tn of textNodes) {
+      const raw = tn.nodeValue || "";
+      const frag = document.createDocumentFragment();
+      let lastIdx = 0;
+      let changed = false;
+      for (const match of raw.matchAll(MATH_TOKEN_RE)) {
+        const start = match.index ?? 0;
+        const token = match[0];
+        const rendered = renderMathTokenMemoized(token);
+        if (!rendered) continue;
+        if (start > lastIdx) frag.appendChild(document.createTextNode(raw.slice(lastIdx, start)));
+        const span = document.createElement("span");
+        span.innerHTML = rendered;
+        while (span.firstChild) frag.appendChild(span.firstChild);
+        lastIdx = start + token.length;
+        changed = true;
+      }
+      if (changed) {
+        if (lastIdx < raw.length) frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
+        tn.parentNode?.replaceChild(frag, tn);
+      }
+    }
+    return;
+  }
+
+  if (typeof window.renderMathInElement === "function") {
+    window.renderMathInElement(rootEl, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false },
+        { left: "\\(", right: "\\)", display: false },
+        { left: "\\[", right: "\\]", display: true },
+      ],
+      ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
+      throwOnError: false,
+    });
+  }
+}
+
+// shortcut: streak & số câu đã luyện lưu localStorage theo thiết bị; chuyển sang endpoint tổng hợp progress.study_events khi cần đồng bộ thống kê đa thiết bị.
+function localIsoDay(date = new Date()) {
+  return date.toLocaleDateString("en-CA");
+}
+
+function readActivity() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(ACTIVITY_KEY) || "{}");
+    return {
+      days: Array.isArray(parsed.days) ? parsed.days : [],
+      practiced: parsed.practiced && typeof parsed.practiced === "object" ? parsed.practiced : {},
+    };
+  } catch {
+    return { days: [], practiced: {} };
+  }
+}
+
+export function recordStudyActivity(subjectId, questionId) {
+  if (!subjectId || !questionId) return;
+  try {
+    const data = readActivity();
+    const today = localIsoDay();
+    if (!data.days.includes(today)) {
+      data.days.push(today);
+      if (data.days.length > 60) data.days = data.days.slice(-60);
+    }
+    const list = Array.isArray(data.practiced[subjectId]) ? data.practiced[subjectId] : [];
+    if (!list.includes(questionId)) {
+      list.push(questionId);
+      if (list.length > 2000) list.splice(0, list.length - 2000);
+      data.practiced[subjectId] = list;
+    }
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+export function getStudyStats() {
+  try {
+    const data = readActivity();
+    const daySet = new Set(data.days);
+    const cursor = new Date();
+    if (!daySet.has(localIsoDay(cursor))) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    let streak = 0;
+    while (daySet.has(localIsoDay(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    const practicedBySubject = {};
+    let practicedTotal = 0;
+    for (const [slug, ids] of Object.entries(data.practiced)) {
+      const count = Array.isArray(ids) ? ids.length : 0;
+      practicedBySubject[slug] = count;
+      practicedTotal += count;
+    }
+    return { streak, practicedBySubject, practicedTotal };
+  } catch {
+    return { streak: 0, practicedBySubject: {}, practicedTotal: 0 };
+  }
 }

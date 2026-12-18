@@ -149,26 +149,22 @@
     }
   </style>
 </head>
-<body>
+<body class="has-gear-dial">
   <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Phòng Thi</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="../web-portal/index.html" id="exit-link">
+  <main id="main-content" class="container stack">
+    <div id="exam-live-strip" class="row-between card" style="padding: var(--sp-3) var(--sp-4);" hidden>
+      <div class="row" style="gap: 8px;">
         <span class="brand-badge">PHÒNG THI</span>
-        <span id="header-room-title">HUB v2</span>
-      </a>
-      <div class="toolbar-group">
+        <strong id="header-room-title">HUB v2</strong>
+      </div>
+      <div class="row" style="gap: 8px;">
         <span id="live-tab-badge" class="badge badge-warn" hidden>Rời tab: 0</span>
         <span id="live-timer" class="timer-pill" role="timer" aria-live="off" hidden>--:--</span>
-        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
-        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
       </div>
     </div>
-  </header>
 
-  <main id="main-content" class="container stack">
     <div id="tab-warning-banner" class="callout callout-danger" role="alert" aria-live="assertive" hidden></div>
     <div id="exam-error" class="callout callout-danger" role="alert" hidden></div>
 

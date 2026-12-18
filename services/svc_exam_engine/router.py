@@ -21,6 +21,7 @@ from psycopg.types.json import Jsonb
 from contracts.hub_contracts import (
     PART1_MCQ_SCORE,
     PART3_SHORT_SCORE,
+    STUDIO_COOKIE_NAME,
     AnswerPayload,
     ExamJoinRequest,
     ExamJoinResponse,
@@ -42,6 +43,7 @@ from contracts.hub_contracts import (
     TopWrongQuestion,
     is_short_answer_correct,
     score_part2_tf4,
+    verify_studio_jwt,
 )
 from databases.connection import get_connection
 
@@ -669,6 +671,11 @@ def build_room_leaderboard(
 
 @router.post("/rooms", response_model=ExamRoom, status_code=status.HTTP_201_CREATED)
 async def create_exam_room(req: ExamRoomCreateRequest, request: Request) -> ExamRoom:
+    if not verify_studio_jwt(request.cookies.get(STUDIO_COOKIE_NAME)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Studio 2FA session required",
+        )
     pool = await _fetch_question_pool(request, req.subject_id, req.chapter_tag)
     selected = sample_questions_by_matrix(pool, req.matrix)
     return _insert_room_db(req, selected)
