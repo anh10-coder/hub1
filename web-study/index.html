@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUB v2 — Luyện Đề Cương & Dọn Sổ Nợ</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
-  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t==="ambient")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -224,7 +224,7 @@
       display: grid;
       grid-template-columns: auto 1fr auto;
       gap: 8px;
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      padding: 10px 84px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
       background: var(--surface);
       border-top: 1px solid var(--border-strong);
       box-shadow: var(--shadow-md);
@@ -237,25 +237,9 @@
     }
   </style>
 </head>
-<body>
+<body class="has-gear-dial">
   <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Ôn Tập</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
-
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="../web-portal/index.html">
-        <span class="brand-badge">← Portal</span>
-        <span>Luyện Đề Cương</span>
-      </a>
-      <div class="toolbar-group">
-        <button type="button" id="open-sync-btn" class="btn" style="min-height: 38px; padding: 0 12px; font-size: 0.85rem;">
-          Đồng bộ 6 ký tự
-        </button>
-        <div class="theme-switcher" data-theme-switcher role="group" aria-label="Chọn giao diện"></div>
-        <button type="button" class="btn btn-icon" data-fullscreen-btn aria-label="Toàn màn hình"></button>
-      </div>
-    </div>
-  </header>
 
   <main id="main-content" class="container stack">
     <div class="row-between">
@@ -267,7 +251,9 @@
           Luyện Câu &amp; Sổ Nợ
         </button>
       </div>
-      <ambient-audio-bar></ambient-audio-bar>
+      <button type="button" id="open-sync-btn" class="btn" style="min-height: 40px; padding: 0 12px; font-size: 0.85rem;">
+        Đồng bộ 6 ký tự
+      </button>
     </div>
 
     <!-- Bộ lọc chung trên 1 nguồn dữ liệu -->
@@ -366,7 +352,7 @@
         <button type="button" id="sync-close-btn" class="btn btn-ghost" aria-label="Đóng">Đóng</button>
       </div>
       <p class="text-muted" style="font-size: 0.9rem;">
-        Chuyển tổ hợp 4 môn và Sổ nợ câu sai giữa máy tính và điện thoại mà không cần tài khoản.
+        Chuyển Sổ nợ câu sai giữa máy tính và điện thoại mà không cần tài khoản.
       </p>
 
       <div class="card stack-sm" style="background: var(--surface-alt);">

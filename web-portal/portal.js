@@ -1,116 +1,128 @@
 /**
- * HUB v2 Web Portal controller: 4-subject combo setup, active subjects (hide empty),
- * wrong-bank debt counters, and 6-char room entry.
+ * HUB v2 Web Portal view: Single-Shell Router compatible, single-roundtrip /api/bootstrap
+ * with IndexedDB SWR (< 30ms warm load), speculative prefetching, and Radial Gear Dial.
  */
 
 import {
   ICONS,
-  apiFetch,
-  bindFullscreen,
   escapeHtml,
   getDeviceSessionId,
+  getStudyStats,
   initSplash,
-  initTheme,
 } from "../shared-ui/core.js";
-import { animatePopover, animateSpringTap, animateStagger } from "../shared-ui/motion.js";
+import { mountGearDial } from "../shared-ui/gear-dial.js";
+import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js";
+import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
 
-const COMBO_CACHE_KEY = "hub_v2_combo_4";
-const FALLBACK_SUBJECTS = [
-  { slug: "toan12", name: "Toán Học 12", subtitle: "Hàm số · Tích phân · Oxyz", question_count: 0, has_content: false },
-  { slug: "van12", name: "Ngữ Văn 12", subtitle: "Đọc hiểu · Nghị luận", question_count: 0, has_content: false },
-  { slug: "anh12", name: "Tiếng Anh 12", subtitle: "Ngữ pháp · Đọc hiểu", question_count: 0, has_content: false },
-  { slug: "dia12", name: "Địa Lí 12", subtitle: "Tự nhiên · Kinh tế · Vùng miền", question_count: 0, has_content: false },
-  { slug: "su12", name: "Lịch Sử 12", subtitle: "Lịch sử Việt Nam & Thế giới", question_count: 0, has_content: false },
-  { slug: "ly12", name: "Vật Lí 12", subtitle: "Dao động · Sóng · Điện", question_count: 0, has_content: false },
-  { slug: "hoa12", name: "Hóa Học 12", subtitle: "Hữu cơ · Vô cơ", question_count: 0, has_content: false },
-  { slug: "sinh12", name: "Sinh Học 12", subtitle: "Di truyền · Tiến hóa", question_count: 0, has_content: false },
-  { slug: "gdktpl12", name: "GDKT & Pháp Luật", subtitle: "Kinh tế · Quyền công dân", question_count: 0, has_content: false },
-  { slug: "tin12", name: "Tin Học 12", subtitle: "Mạng · HTML/CSS · CSDL", question_count: 0, has_content: false },
-  { slug: "cn12", name: "Công Nghệ 12", subtitle: "Kỹ thuật điện · Điện tử", question_count: 0, has_content: false },
-  { slug: "qp12", name: "Quốc Phòng 12", subtitle: "GDQP & An ninh", question_count: 0, has_content: false },
-];
+const CARD_HUES = [270, 30, 160, 220];
+const RING_CIRC = 113.1;
 
-const deviceId = getDeviceSessionId();
-let allSubjects = [];
-let selectedCombo = [];
-let draftCombo = [];
-let wrongItems = [];
+export async function mountView({ gearDial, navigate = navigateTo } = {}) {
+  let disposed = false;
+  const deviceId = getDeviceSessionId();
+  let allSubjects = [];
+  let wrongItems = [];
 
-const subjectsContainer = document.getElementById("subjects-container");
-const hiddenNoteEl = document.getElementById("hidden-empty-note");
-const totalDebtBadge = document.getElementById("total-debt-badge");
-const portalAlert = document.getElementById("portal-alert");
-const comboDialog = document.getElementById("combo-dialog");
-const comboList = document.getElementById("combo-list");
-const comboCounter = document.getElementById("combo-counter");
-const comboSaveBtn = document.getElementById("combo-save-btn");
-const comboError = document.getElementById("combo-error");
+  gearDial?.setContextSlots?.([]);
+  gearDial?.setLocked?.(false);
 
-function loadCachedCombo() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(COMBO_CACHE_KEY) || "[]");
-    return Array.isArray(parsed) && parsed.length === 4 ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+  const subjectsContainer = document.getElementById("subjects-container");
+  const portalAlert = document.getElementById("portal-alert");
+  const statStreakEl = document.getElementById("stat-streak");
+  const statPracticedEl = document.getElementById("stat-practiced");
+  const statDebtEl = document.getElementById("stat-debt");
+  const debtDescEl = document.getElementById("debt-desc");
+  const clearDebtCtaEl = document.getElementById("clear-debt-cta");
 
-function saveCachedCombo(combo) {
-  try { localStorage.setItem(COMBO_CACHE_KEY, JSON.stringify(combo)); } catch {}
-}
+  const setIcon = (id, svg) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = svg;
+  };
+  setIcon("stat-flame-icon", ICONS.flame);
+  setIcon("stat-target-icon", ICONS.target);
+  setIcon("stat-alert-icon", ICONS.alert);
+  setIcon("join-exam-icon", ICONS.exam);
 
-function showAlert(message, tone = "warn") {
-  portalAlert.hidden = false;
-  portalAlert.className = `callout callout-${tone}`;
-  portalAlert.textContent = message;
-}
-
-function renderSubjects() {
-  const debtBySubject = new Map();
-  for (const item of wrongItems) {
-    debtBySubject.set(item.subject_id, (debtBySubject.get(item.subject_id) || 0) + 1);
+  function showAlert(message, tone = "warn") {
+    if (!portalAlert) return;
+    portalAlert.hidden = false;
+    portalAlert.className = `callout callout-${tone}`;
+    portalAlert.textContent = message;
   }
 
-  const totalDebt = wrongItems.length;
-  totalDebtBadge.className = `badge ${totalDebt > 0 ? "badge-warn" : "badge-ok"}`;
-  totalDebtBadge.textContent = totalDebt > 0 ? `${totalDebt} câu đang nợ` : "Sạch nợ câu sai";
+  function renderSubjects() {
+    if (disposed || !subjectsContainer) return;
+    const debtBySubject = new Map();
+    for (const item of wrongItems) {
+      debtBySubject.set(item.subject_id, (debtBySubject.get(item.subject_id) || 0) + 1);
+    }
 
-  const hasCombo = selectedCombo.length === 4;
-  const targetPool = hasCombo
-    ? selectedCombo.map((slug) => allSubjects.find((s) => s.slug === slug)).filter(Boolean)
-    : allSubjects;
+    const { streak, practicedBySubject, practicedTotal } = getStudyStats();
+    const totalDebt = wrongItems.length;
+    animateCountUp(statStreakEl, streak);
+    animateCountUp(statPracticedEl, practicedTotal);
+    animateCountUp(statDebtEl, totalDebt);
 
-  const visible = targetPool.filter((s) => s.has_content);
-  const hiddenCount = targetPool.length - visible.length;
+    if (totalDebt > 0) {
+      debtDescEl.textContent = `Bạn còn ${totalDebt} câu cần dọn — đúng 2 lần liên tiếp để xóa nợ.`;
+      clearDebtCtaEl.textContent = "Dọn nợ ngay";
+      clearDebtCtaEl.href = "../web-study/index.html?mode=practice&debt=1";
+    } else {
+      debtDescEl.textContent = "Sạch nợ! Giữ vững phong độ nhé.";
+      clearDebtCtaEl.textContent = "Luyện thêm";
+      clearDebtCtaEl.href = "../web-study/index.html";
+    }
 
-  subjectsContainer.setAttribute("aria-busy", "false");
+    const visible = allSubjects.filter((s) => s.has_content);
+    subjectsContainer.setAttribute("aria-busy", "false");
 
-  if (visible.length === 0) {
-    subjectsContainer.innerHTML = `
-      <div class="empty-state" style="grid-column: 1 / -1;">
-        <p style="font-weight: 600; color: var(--text);">Chưa có môn nào có đề cương trong tổ hợp hiện tại.</p>
-        <p style="margin-top: 6px;">Hãy nhập đề cương ở mục Studio hoặc đổi tổ hợp 4 môn.</p>
-      </div>
-    `;
-  } else {
+    if (visible.length === 0) {
+      subjectsContainer.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <p style="font-weight: 600; color: var(--text);">Chưa có môn học nào được xuất bản trong ngân hàng đề.</p>
+          <p style="margin-top: 6px;">Hãy mở Thanh Bánh Răng → Studio để nạp đề cương mới.</p>
+        </div>
+      `;
+      return;
+    }
+
     subjectsContainer.innerHTML = visible
-      .map((subj) => {
+      .map((subj, idx) => {
+        const hue = CARD_HUES[idx % CARD_HUES.length];
+        const totalQ = Number(subj.question_count) || 0;
+        const practiced = Math.min(totalQ, practicedBySubject[subj.slug] || 0);
+        const pct = totalQ > 0 ? Math.min(1, practiced / totalQ) : 0;
+        const pctLabel = Math.round(pct * 100);
+        const offset = (RING_CIRC * (1 - pct)).toFixed(2);
         const debt = debtBySubject.get(subj.slug) || 0;
         const debtBadge = debt > 0
           ? `<span class="badge badge-warn">${debt} câu nợ</span>`
           : `<span class="badge badge-ok">${ICONS.check} Sạch nợ</span>`;
         return `
-          <a class="subject-card" href="../web-study/index.html?subject=${encodeURIComponent(subj.slug)}">
+          <a class="subject-card lift" style="--hue: ${hue}" href="../web-study/index.html?subject=${encodeURIComponent(subj.slug)}">
             <div class="stack-sm">
-              <div class="row-between">
-                <h3>${escapeHtml(subj.name)}</h3>
-                <span class="badge badge-primary">${subj.question_count} câu</span>
+              <div class="row-between" style="flex-wrap: nowrap; align-items: flex-start;">
+                <div class="stack-xs">
+                  <h3>${escapeHtml(subj.name)}</h3>
+                  <p class="text-muted" style="font-size: 0.84rem;">${escapeHtml(subj.subtitle || "Đề cương THPT 2025+")}</p>
+                </div>
+                <div class="ring-wrap">
+                  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+                    <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-alt)" stroke-width="5" />
+                    <circle cx="22" cy="22" r="18" fill="none" stroke="oklch(0.62 var(--stripe-c) var(--hue))" stroke-width="5" stroke-linecap="round" stroke-dasharray="${RING_CIRC}" stroke-dashoffset="${offset}" style="transform: rotate(-90deg); transform-origin: 50% 50%;" />
+                  </svg>
+                  <span class="ring-pct mono">${pctLabel}%</span>
+                  <span class="sr-only">Đã luyện ${pctLabel}%</span>
+                </div>
               </div>
-              <p class="text-muted" style="font-size: 0.875rem;">${escapeHtml(subj.subtitle || "Đề cương THPT 2025+")}</p>
             </div>
             <div class="row-between" style="padding-top: 4px;">
-              ${debtBadge}
-              <span style="font-size: 0.85rem; font-weight: 600; color: var(--primary);">Ôn ngay →</span>
+              <div class="row" style="gap: 6px;">
+                <span class="badge badge-primary mono">${practiced}/${totalQ} câu</span>
+                ${debtBadge}
+              </div>
+              <span style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">Ôn ngay →</span>
             </div>
           </a>
         `;
@@ -122,138 +134,67 @@ function renderSubjects() {
     cards.forEach((card) => {
       card.addEventListener("pointerdown", () => animateSpringTap(card));
     });
-  }
 
-  if (hiddenCount > 0) {
-    hiddenNoteEl.hidden = false;
-    hiddenNoteEl.textContent = `Đã tự ẩn ${hiddenCount} môn trống chưa có câu hỏi trong ngân hàng đề.`;
-  } else {
-    hiddenNoteEl.hidden = true;
-  }
-}
-
-function renderComboPicker() {
-  comboCounter.textContent = `${draftCombo.length} / 4 môn`;
-  comboSaveBtn.disabled = draftCombo.length !== 4;
-  comboList.innerHTML = allSubjects
-    .map((subj) => {
-      const active = draftCombo.includes(subj.slug);
-      return `
-        <button type="button" class="combo-chip" data-combo-slug="${escapeHtml(subj.slug)}" aria-pressed="${active}">
-          <span>${escapeHtml(subj.name)}</span>
-          ${subj.has_content ? `<span class="badge badge-ok" style="font-size:0.7rem;">${subj.question_count}</span>` : ""}
-        </button>
-      `;
-    })
-    .join("");
-}
-
-function openComboDialog() {
-  draftCombo = [...selectedCombo];
-  comboError.hidden = true;
-  renderComboPicker();
-  if (typeof comboDialog.showModal === "function") comboDialog.showModal();
-  else comboDialog.setAttribute("open", "");
-}
-
-function closeComboDialog() {
-  if (typeof comboDialog.close === "function") comboDialog.close();
-  else comboDialog.removeAttribute("open");
-}
-
-function bindEvents() {
-  document.getElementById("edit-combo-btn").addEventListener("click", openComboDialog);
-  document.getElementById("combo-cancel-btn").addEventListener("click", closeComboDialog);
-
-  comboList.addEventListener("click", (ev) => {
-    const btn = ev.target.closest("[data-combo-slug]");
-    if (!btn) return;
-    const slug = btn.dataset.comboSlug;
-    comboError.hidden = true;
-    if (draftCombo.includes(slug)) {
-      draftCombo = draftCombo.filter((s) => s !== slug);
-    } else if (draftCombo.length < 4) {
-      draftCombo.push(slug);
-    } else {
-      comboError.hidden = false;
-      comboError.textContent = "Bạn đã chọn đủ 4 môn. Hãy bỏ chọn 1 môn trước khi thêm môn khác.";
+    // Speculatively prefetch top active subject bank during idle time
+    const firstSlug = visible[0]?.slug;
+    if (firstSlug) {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 180));
+      idle(() => { if (!disposed) prefetchSubjectBank(firstSlug); });
     }
-    renderComboPicker();
-  });
-
-  document.getElementById("combo-form").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (draftCombo.length !== 4) return;
-    selectedCombo = [...draftCombo];
-    saveCachedCombo(selectedCombo);
-    try {
-      await apiFetch("/api/progress/combo", {
-        method: "PUT",
-        body: JSON.stringify({ device_session_id: deviceId, subject_ids: selectedCombo }),
-      });
-    } catch {
-      // Keep local cache even if API is offline
-    }
-    closeComboDialog();
-    renderSubjects();
-  });
+  }
 
   const codeInput = document.getElementById("room-code-input");
   const codeErr = document.getElementById("room-code-error");
-  codeInput.addEventListener("focus", () => animateSpringTap(codeInput));
-  codeInput.addEventListener("input", () => {
-    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    codeErr.hidden = true;
-  });
+  if (codeInput && codeErr) {
+    codeInput.addEventListener("focus", () => animateSpringTap(codeInput));
+    codeInput.addEventListener("input", () => {
+      codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      codeErr.hidden = true;
+    });
 
-  document.getElementById("join-room-form").addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const code = codeInput.value.trim().toUpperCase();
-    if (code.length !== 6) {
-      codeErr.hidden = false;
-      codeErr.textContent = "Vui lòng nhập đủ 6 ký tự mã phòng thi (chữ in hoa và số).";
-      codeInput.focus();
-      return;
-    }
-    window.location.href = `../web-exam/index.html?code=${encodeURIComponent(code)}`;
-  });
-}
+    document.getElementById("join-room-form")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const code = codeInput.value.trim().toUpperCase();
+      if (code.length !== 6) {
+        codeErr.hidden = false;
+        codeErr.textContent = "Vui lòng nhập đủ 6 ký tự mã phòng thi (chữ in hoa và số).";
+        codeInput.focus();
+        return;
+      }
+      navigate(`../web-exam/index.html?code=${encodeURIComponent(code)}`);
+    });
+  }
 
-async function init() {
-  initTheme("[data-theme-switcher]", { onPopoverOpen: animatePopover });
-  initSplash();
-  bindFullscreen();
+  animateStagger([...document.querySelectorAll(".hero > *")], 0.05);
 
-  const fsBtn = document.querySelector("[data-fullscreen-btn]");
-  if (fsBtn) fsBtn.innerHTML = ICONS.fullscreen;
-  document.getElementById("icon-study").innerHTML = ICONS.book;
-  document.getElementById("icon-exam").innerHTML = ICONS.exam;
-  document.getElementById("nav-studio-link").innerHTML = `${ICONS.studio}<span>Studio</span>`;
-
-  bindEvents();
-  selectedCombo = loadCachedCombo();
+  const applyBootstrap = (boot) => {
+    if (disposed || !boot) return;
+    allSubjects = Array.isArray(boot.subjects) ? boot.subjects : [];
+    wrongItems = Array.isArray(boot.wrong_bank) ? boot.wrong_bank : [];
+    renderSubjects();
+  };
 
   try {
-    const [subjects, comboRes, debtRes] = await Promise.all([
-      apiFetch("/api/subjects"),
-      apiFetch(`/api/progress/${encodeURIComponent(deviceId)}/combo`).catch(() => ({ subject_ids: [] })),
-      apiFetch(`/api/progress/${encodeURIComponent(deviceId)}/wrong-bank`).catch(() => []),
-    ]);
-    allSubjects = Array.isArray(subjects) && subjects.length ? subjects : FALLBACK_SUBJECTS;
-    if (Array.isArray(comboRes.subject_ids) && comboRes.subject_ids.length === 4) {
-      selectedCombo = comboRes.subject_ids;
-      saveCachedCombo(selectedCombo);
-    }
-    wrongItems = Array.isArray(debtRes) ? debtRes : [];
+    const bootPath = `/api/bootstrap?device_session_id=${encodeURIComponent(deviceId)}`;
+    const { data } = await fetchSWR(`bootstrap:${deviceId}`, bootPath, {
+      onRevalidated: applyBootstrap,
+    });
+    applyBootstrap(data);
   } catch (err) {
-    allSubjects = FALLBACK_SUBJECTS;
-    showAlert(`Không thể kết nối máy chủ API (${err.message}). Giao diện đang hiển thị ở chế độ ngoại tuyến.`);
+    allSubjects = [];
+    showAlert(`Không thể kết nối máy chủ API (${err.message}).`);
+    renderSubjects();
   }
 
-  renderSubjects();
-  if (selectedCombo.length !== 4) {
-    openComboDialog();
-  }
+  return () => {
+    disposed = true;
+  };
 }
 
-init();
+if (typeof window !== "undefined" && window.location.pathname.includes("/web-portal/")) {
+  const gearDial = mountGearDial({ active: "portal", onSpringTap: animateSpringTap });
+  initSplash();
+  mountView({ gearDial, navigate: navigateTo }).then((unmount) => {
+    registerShell({ routeKey: "portal", gearDial, unmount });
+  });
+}

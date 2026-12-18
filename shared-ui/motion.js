@@ -94,3 +94,22 @@ export async function animateDebtClear(el) {
     { duration: 0.24, easing: [0.22, 1, 0.36, 1] }
   );
 }
+
+export function animateCountUp(el, to) {
+  if (!el) return;
+  const target = Math.max(0, Math.round(Number(to) || 0));
+  if (isMotionDisabled() || target === 0) {
+    el.textContent = String(target);
+    return;
+  }
+  const duration = 280;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = String(Math.round(target * eased));
+    if (t < 1) requestAnimationFrame(step);
+    else el.textContent = String(target);
+  };
+  requestAnimationFrame(step);
+}

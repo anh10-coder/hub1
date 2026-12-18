@@ -8,23 +8,29 @@ import {
   ICONS,
   apiFetch,
   applyTheme,
-  bindFullscreen,
   escapeHtml,
   getDeviceSessionId,
   initSplash,
-  initTheme,
+  prewarmMath,
+  recordStudyActivity,
   renderMath,
   renderPromptHtml,
+  stripVietnameseAccents,
 } from "../shared-ui/core.js";
-import { animateCardFlip, animateDebtClear, animatePopover, animateReveal } from "../shared-ui/motion.js";
+import { mountGearDial } from "../shared-ui/gear-dial.js";
+import { fetchSWR } from "../shared-ui/idb-cache.js";
+import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap } from "../shared-ui/motion.js";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
+import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js";
 
 const deviceId = getDeviceSessionId();
-const params = new URLSearchParams(window.location.search);
-const queryCache = new Map();
+const el = {};
 
 const state = {
-  mode: params.get("mode") === "practice" ? "practice" : "read",
-  subjectSlug: params.get("subject") || "",
+  mode: "read",
+  subjectSlug: "",
+  loadedSubjectSlug: "",
+  allSubjectItems: [],
   chapter: "",
   questionType: "",
   q: "",
@@ -32,7 +38,7 @@ const state = {
   pageSize: 20,
   cramMode: false,
   themeBeforeCram: null,
-  debtOnly: params.get("debt") === "1",
+  debtOnly: false,
   shuffleQuestions: false,
   shuffleOptions: false,
   retryWrongOnly: false,
@@ -51,40 +57,42 @@ const state = {
   highlightedNum: null,
 };
 
-const el = {
-  subjectSelect: document.getElementById("subject-select"),
-  chapterSelect: document.getElementById("chapter-select"),
-  typeSelect: document.getElementById("type-select"),
-  searchInput: document.getElementById("search-input"),
-  cramToggle: document.getElementById("cram-toggle"),
-  practiceControls: document.getElementById("practice-controls"),
-  restartBtn: document.getElementById("restart-practice-btn"),
-  shuffleQBtn: document.getElementById("shuffle-q-btn"),
-  shuffleOptBtn: document.getElementById("shuffle-opt-btn"),
-  retryWrongBtn: document.getElementById("retry-wrong-btn"),
-  sessionWrongCount: document.getElementById("session-wrong-count"),
-  sessionStatsBadge: document.getElementById("session-stats-badge"),
-  debtToggle: document.getElementById("debt-only-toggle"),
-  debtCount: document.getElementById("debt-count-label"),
-  tocToggleBtn: document.getElementById("toc-toggle-btn"),
-  tocTotalLabel: document.getElementById("toc-total-label"),
-  tocGrid: document.getElementById("toc-grid"),
-  jumpForm: document.getElementById("jump-form"),
-  jumpNumInput: document.getElementById("jump-num-input"),
-  mobileBar: document.getElementById("mobile-study-bar"),
-  mobPrevBtn: document.getElementById("mob-prev-btn"),
-  mobMainBtn: document.getElementById("mob-main-btn"),
-  mobTocBtn: document.getElementById("mob-toc-btn"),
-  resultMeta: document.getElementById("result-meta"),
-  alert: document.getElementById("study-alert"),
-  readView: document.getElementById("read-view"),
-  practiceView: document.getElementById("practice-view"),
-  pagination: document.getElementById("pagination-bar"),
-  prevPage: document.getElementById("prev-page-btn"),
-  nextPage: document.getElementById("next-page-btn"),
-  pageIndicator: document.getElementById("page-indicator"),
-  syncDialog: document.getElementById("sync-dialog"),
-};
+function refreshDomRefs() {
+  Object.assign(el, {
+    subjectSelect: document.getElementById("subject-select"),
+    chapterSelect: document.getElementById("chapter-select"),
+    typeSelect: document.getElementById("type-select"),
+    searchInput: document.getElementById("search-input"),
+    cramToggle: document.getElementById("cram-toggle"),
+    practiceControls: document.getElementById("practice-controls"),
+    restartBtn: document.getElementById("restart-practice-btn"),
+    shuffleQBtn: document.getElementById("shuffle-q-btn"),
+    shuffleOptBtn: document.getElementById("shuffle-opt-btn"),
+    retryWrongBtn: document.getElementById("retry-wrong-btn"),
+    sessionWrongCount: document.getElementById("session-wrong-count"),
+    sessionStatsBadge: document.getElementById("session-stats-badge"),
+    debtToggle: document.getElementById("debt-only-toggle"),
+    debtCount: document.getElementById("debt-count-label"),
+    tocToggleBtn: document.getElementById("toc-toggle-btn"),
+    tocTotalLabel: document.getElementById("toc-total-label"),
+    tocGrid: document.getElementById("toc-grid"),
+    jumpForm: document.getElementById("jump-form"),
+    jumpNumInput: document.getElementById("jump-num-input"),
+    mobileBar: document.getElementById("mobile-study-bar"),
+    mobPrevBtn: document.getElementById("mob-prev-btn"),
+    mobMainBtn: document.getElementById("mob-main-btn"),
+    mobTocBtn: document.getElementById("mob-toc-btn"),
+    resultMeta: document.getElementById("result-meta"),
+    alert: document.getElementById("study-alert"),
+    readView: document.getElementById("read-view"),
+    practiceView: document.getElementById("practice-view"),
+    pagination: document.getElementById("pagination-bar"),
+    prevPage: document.getElementById("prev-page-btn"),
+    nextPage: document.getElementById("next-page-btn"),
+    pageIndicator: document.getElementById("page-indicator"),
+    syncDialog: document.getElementById("sync-dialog"),
+  });
+}
 
 const TYPE_LABEL = {
   part1_mcq: "Phần I · Trắc nghiệm",
@@ -456,12 +464,7 @@ async function renderPracticeMode(flip = false) {
       })
       .join("")}</div>`;
   } else {
-    interactiveHtml = `
-      <div class="stack-sm">
-        <label for="practice-short-input" style="font-weight: 600;">Nhập đáp án ngắn ${q.unit ? `(${escapeHtml(q.unit)})` : ""}</label>
-        <input id="practice-short-input" class="input mono" type="text" value="${escapeHtml(state.practiceInput.short)}" placeholder="VD: 1,5 hoặc 1.5" ${fb ? "disabled" : ""}>
-      </div>
-    `;
+    interactiveHtml = `<div id="practice-4box-host"></div>`;
   }
 
   let feedbackHtml = "";
@@ -508,7 +511,9 @@ async function renderPracticeMode(flip = false) {
         ${
           fb
             ? `<button type="button" class="btn btn-primary" id="practice-next-btn">Câu tiếp theo →</button>`
-            : `<button type="button" class="btn btn-primary" id="practice-check-btn">Kiểm tra đáp án</button>`
+            : q.question_type === "part1_mcq"
+              ? `<span class="text-muted" style="font-size: 0.84rem;">Chạm 1 đáp án để chấm ngay</span>`
+              : `<button type="button" class="btn btn-primary" id="practice-check-btn">Kiểm tra đáp án</button>`
         }
       </div>
     </article>
@@ -521,23 +526,49 @@ async function renderPracticeMode(flip = false) {
     animateDebtClear(document.getElementById("practice-feedback-box"));
   }
   el.mobPrevBtn.disabled = state.practiceIndex === 0;
-  el.mobMainBtn.textContent = fb ? "Câu tiếp →" : "Kiểm tra";
+  el.mobMainBtn.textContent = fb ? "Câu tiếp →" : (q.question_type === "part1_mcq" ? "Bỏ qua →" : "Kiểm tra");
+
+  // Pre-warm KaTeX memo cache for adjacent questions (i + 1 and i - 1) during idle time
+  const adjTexts = [];
+  for (const adjIdx of [state.practiceIndex + 1, state.practiceIndex - 1]) {
+    const aq = pool[adjIdx];
+    if (!aq) continue;
+    adjTexts.push(aq.prompt, aq.core_point, aq.explanation);
+    if (Array.isArray(aq.options)) adjTexts.push(...aq.options);
+    if (Array.isArray(aq.statements)) adjTexts.push(...aq.statements);
+  }
+  if (adjTexts.length) {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
+    idle(() => prewarmMath(adjTexts));
+  }
 
   card.querySelectorAll("[data-pick-mcq]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (state.practiceFeedback) return;
       state.practiceInput.mcq = Number(btn.dataset.pickMcq);
-      renderPracticeMode(false);
+      handleCheckPractice(q);
     });
   });
   card.querySelectorAll("[data-tf-idx]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (state.practiceFeedback) return;
       state.practiceInput.tf4[Number(btn.dataset.tfIdx)] = btn.dataset.tfVal === "true";
-      renderPracticeMode(false);
+      if (state.practiceInput.tf4.every((v) => v !== null)) {
+        handleCheckPractice(q);
+      } else {
+        renderPracticeMode(false);
+      }
     });
   });
-  const shortInput = document.getElementById("practice-short-input");
-  if (shortInput) {
-    shortInput.addEventListener("input", () => { state.practiceInput.short = shortInput.value; });
+  const shortHost = document.getElementById("practice-4box-host");
+  if (shortHost) {
+    mountShortAnswer4Box(shortHost, {
+      value: state.practiceInput.short,
+      disabled: Boolean(fb),
+      unit: q.unit || "",
+      onChange: (val) => { state.practiceInput.short = val; },
+      onEnter: () => { if (!state.practiceFeedback) handleCheckPractice(q); },
+    });
   }
 
   const prevBtn = document.getElementById("practice-prev-btn");
@@ -606,75 +637,118 @@ async function handleCheckPractice(q) {
       : `Chưa đúng. Đáp án chấp nhận: ${(q.accepted_answers || []).join(" | ")}.`;
   }
 
-  let streakNote = "";
-  let debtCleared = false;
-  try {
-    const updatedList = await apiFetch("/api/progress/outcomes", {
-      method: "POST",
-      body: JSON.stringify({
-        device_session_id: deviceId,
-        subject_id: q.subject_id,
-        outcomes: [{ question_id: q.id, chapter_tag: q.chapter_tag, is_correct: isCorrect }],
-      }),
-    });
-    const updated = Array.isArray(updatedList) ? updatedList.find((x) => x.question_id === q.id) : null;
-    if (updated) {
-      state.wrongMap.set(q.id, updated);
-      if (updated.mastered) {
-        debtCleared = true;
-        streakNote = "Xuất sắc! Đúng liên tiếp 2/2 lần — đã xóa khỏi Sổ nợ câu sai.";
+  // Optimistic UI (0ms): update local state & render feedback immediately, then sync DB in background
+  recordStudyActivity(q.subject_id, q.id);
+  state.sessionResults.set(q.id, isCorrect ? "right" : "wrong");
+  const feedbackObj = { isCorrect, headline, streakNote: "", debtCleared: false };
+  state.practiceFeedback = feedbackObj;
+  renderPracticeMode(false);
+
+  apiFetch("/api/progress/outcomes", {
+    method: "POST",
+    body: JSON.stringify({
+      device_session_id: deviceId,
+      subject_id: q.subject_id,
+      outcomes: [{ question_id: q.id, chapter_tag: q.chapter_tag, is_correct: isCorrect }],
+    }),
+  })
+    .then((updatedList) => {
+      const updated = Array.isArray(updatedList) ? updatedList.find((x) => x.question_id === q.id) : null;
+      if (updated) {
+        state.wrongMap.set(q.id, updated);
+        if (updated.mastered) {
+          feedbackObj.debtCleared = true;
+          feedbackObj.streakNote = "Xuất sắc! Đúng liên tiếp 2/2 lần — đã xóa khỏi Sổ nợ câu sai.";
+        } else if (isCorrect) {
+          feedbackObj.streakNote = `Tiến độ dọn nợ: ${updated.consecutive_correct}/2 lần đúng liên tiếp.`;
+        } else {
+          feedbackObj.streakNote = `Đã ghi vào Sổ nợ câu sai (sai ${updated.wrong_count} lần; cần đúng liên tiếp 2 lần để xóa).`;
+        }
       }
-      else if (isCorrect) streakNote = `Tiến độ dọn nợ: ${updated.consecutive_correct}/2 lần đúng liên tiếp.`;
-      else streakNote = `Đã ghi vào Sổ nợ câu sai (sai ${updated.wrong_count} lần; cần đúng liên tiếp 2 lần để xóa).`;
+      updateDebtBadge();
+      if (state.practiceFeedback === feedbackObj) renderPracticeMode(false);
+    })
+    .catch(() => {
+      feedbackObj.streakNote = "Đã chấm cục bộ (chưa đồng bộ được máy chủ lúc này).";
+      if (state.practiceFeedback === feedbackObj) renderPracticeMode(false);
+    });
+}
+
+function matchesLocalVietnameseQuery(q, foldedTokens) {
+  const parts = [q.prompt, q.chapter_tag, q.core_point, q.explanation];
+  if (Array.isArray(q.options)) parts.push(...q.options);
+  if (Array.isArray(q.statements)) parts.push(...q.statements);
+  const haystack = stripVietnameseAccents(parts.join(" "));
+  return foldedTokens.every((tok) => haystack.includes(tok));
+}
+
+async function applyLocalFiltersAndRender() {
+  let filtered = state.allSubjectItems;
+  if (state.chapter) {
+    filtered = filtered.filter((item) => item.chapter_tag === state.chapter);
+  }
+  if (state.questionType) {
+    filtered = filtered.filter((item) => item.question_type === state.questionType);
+  }
+  if (state.q.trim()) {
+    const folded = stripVietnameseAccents(state.q);
+    if (folded) {
+      const tokens = folded.split(" ").filter(Boolean);
+      filtered = filtered.filter((item) => matchesLocalVietnameseQuery(item, tokens));
     }
-    updateDebtBadge();
-  } catch {
-    streakNote = "Không đồng bộ được tiến độ với máy chủ lúc này.";
   }
 
-  state.sessionResults.set(q.id, isCorrect ? "right" : "wrong");
-  state.practiceFeedback = { isCorrect, headline, streakNote, debtCleared };
-  renderPracticeMode(false);
+  state.total = filtered.length;
+  if (state.mode === "practice") {
+    state.items = filtered;
+  } else {
+    const maxPage = Math.max(1, Math.ceil(state.total / state.pageSize));
+    if (state.page > maxPage) state.page = maxPage;
+    const start = (state.page - 1) * state.pageSize;
+    state.items = filtered.slice(start, start + state.pageSize);
+  }
+
+  const prevChap = state.chapter;
+  el.chapterSelect.innerHTML =
+    `<option value="">Tất cả chương (${state.chapters.length})</option>` +
+    state.chapters
+      .map((c) => `<option value="${escapeHtml(c)}" ${c === prevChap ? "selected" : ""}>${escapeHtml(c)}</option>`)
+      .join("");
+
+  el.resultMeta.textContent = `${state.total} câu hỏi`;
+  state.practiceIndex = 0;
+  resetPracticeInput();
+  rebuildPracticeDeck();
+  syncModeUI();
+  if (state.mode === "read") await renderReadMode();
+  else await renderPracticeMode(false);
 }
 
 async function fetchQuestions() {
   if (!state.subjectSlug) return;
   showAlert("");
+
+  // Instant < 2ms local path once the subject bank is loaded in RAM
+  if (state.loadedSubjectSlug === state.subjectSlug && state.allSubjectItems.length > 0) {
+    await applyLocalFiltersAndRender();
+    return;
+  }
+
   el.resultMeta.textContent = "Đang tải...";
-  const qs = new URLSearchParams({
-    page: String(state.page),
-    page_size: String(state.mode === "practice" ? 200 : state.pageSize),
-  });
-  if (state.chapter) qs.set("chapter", state.chapter);
-  if (state.questionType) qs.set("question_type", state.questionType);
-  if (state.q.trim()) qs.set("q", state.q.trim());
-
-  const cacheKey = `${state.subjectSlug}?${qs}`;
+  const slug = state.subjectSlug;
+  const apiPath = `/api/study/${encodeURIComponent(slug)}/questions?page=1&page_size=500`;
   try {
-    let data = queryCache.get(cacheKey);
-    if (!data) {
-      data = await apiFetch(`/api/study/${encodeURIComponent(state.subjectSlug)}/questions?${qs}`);
-      if (queryCache.size > 40) queryCache.clear();
-      queryCache.set(cacheKey, data);
-    }
-    state.items = data.items || [];
-    state.total = data.total || 0;
-    state.chapters = data.chapters || [];
-
-    const prevChap = state.chapter;
-    el.chapterSelect.innerHTML =
-      `<option value="">Tất cả chương (${state.chapters.length})</option>` +
-      state.chapters
-        .map((c) => `<option value="${escapeHtml(c)}" ${c === prevChap ? "selected" : ""}>${escapeHtml(c)}</option>`)
-        .join("");
-
-    el.resultMeta.textContent = `${state.total} câu hỏi`;
-    state.practiceIndex = 0;
-    resetPracticeInput();
-    rebuildPracticeDeck();
-    syncModeUI();
-    if (state.mode === "read") await renderReadMode();
-    else await renderPracticeMode(false);
+    const applyBank = async (data) => {
+      if (!data || state.subjectSlug !== slug) return;
+      state.loadedSubjectSlug = slug;
+      state.allSubjectItems = data.items || [];
+      state.chapters = data.chapters || [];
+      await applyLocalFiltersAndRender();
+    };
+    const { data } = await fetchSWR(`study:${slug}`, apiPath, {
+      onRevalidated: (fresh) => { applyBank(fresh); },
+    });
+    await applyBank(data);
   } catch (err) {
     showAlert(`Không tải được đề cương: ${err.message}`);
   }
@@ -755,7 +829,16 @@ function bindEvents() {
   el.mobPrevBtn.addEventListener("click", () => document.getElementById("practice-prev-btn")?.click());
   el.mobMainBtn.addEventListener("click", () => {
     const btn = document.getElementById("practice-next-btn") || document.getElementById("practice-check-btn");
-    btn?.click();
+    if (btn) {
+      btn.click();
+      return;
+    }
+    const nextPool = getPracticePool();
+    if (nextPool.length) {
+      state.practiceIndex = (state.practiceIndex + 1) % nextPool.length;
+      resetPracticeInput();
+      renderPracticeMode(1);
+    }
   });
   el.mobTocBtn.addEventListener("click", () => {
     state.tocOpen = !state.tocOpen;
@@ -894,26 +977,109 @@ function bindEvents() {
   });
 }
 
-async function init() {
-  initTheme("[data-theme-switcher]", { onPopoverOpen: animatePopover });
-  initSplash();
-  bindFullscreen();
+export async function mountView({ params = new URLSearchParams(window.location.search), gearDial } = {}) {
+  refreshDomRefs();
+  state.mode = params.get("mode") === "practice" ? "practice" : "read";
+  state.subjectSlug = params.get("subject") || "";
+  state.debtOnly = params.get("debt") === "1";
+  state.chapter = "";
+  state.questionType = "";
+  state.q = "";
+  state.page = 1;
+  state.cramMode = false;
+  state.highlightedNum = null;
+  state.pendingScrollNum = null;
 
-  const fsBtn = document.querySelector("[data-fullscreen-btn]");
-  if (fsBtn) fsBtn.innerHTML = ICONS.fullscreen;
+  const studyContextSlots = [
+    {
+      id: "study-quick",
+      label: "Ôn tập",
+      icon: ICONS.clock,
+      render(panel) {
+        panel.innerHTML = `
+          <span class="customizer-label">Điều khiển ôn tập nhanh</span>
+          <div class="gear-nav-grid">
+            <button type="button" class="btn" data-gear-mode="read">Đọc Đề Cương</button>
+            <button type="button" class="btn" data-gear-mode="practice">Luyện Câu</button>
+          </div>
+          <button type="button" class="btn" data-gear-cram style="width:100%;">15 phút trước giờ G</button>
+          <button type="button" class="btn btn-primary" data-gear-debt style="width:100%;">Mở Sổ nợ câu sai</button>
+        `;
+        panel.querySelectorAll("[data-gear-mode]").forEach((b) => {
+          b.addEventListener("click", () => {
+            state.mode = b.dataset.gearMode;
+            state.page = 1;
+            gearDial?.close?.();
+            fetchQuestions();
+          });
+        });
+        panel.querySelector("[data-gear-cram]").addEventListener("click", () => {
+          if (state.mode !== "read") {
+            state.mode = "read";
+            state.page = 1;
+            fetchQuestions();
+          }
+          el.cramToggle.click();
+          gearDial?.close?.();
+        });
+        panel.querySelector("[data-gear-debt]").addEventListener("click", () => {
+          state.mode = "practice";
+          state.debtOnly = true;
+          state.page = 1;
+          gearDial?.close?.();
+          fetchQuestions();
+        });
+      },
+      onFocus(panel) {
+        if (!panel) return;
+        const debtBtn = panel.querySelector("[data-gear-debt]");
+        if (debtBtn) debtBtn.textContent = `Mở Sổ nợ câu sai (${el.debtCount?.textContent || "0"})`;
+      },
+    },
+    {
+      id: "study-search",
+      label: "Tìm nhanh",
+      icon: ICONS.search,
+      render(panel) {
+        panel.innerHTML = `
+          <span class="customizer-label">Tìm từ khóa hoặc #số câu</span>
+          <input type="search" class="input" data-gear-search placeholder="VD: #18, do thi hoa..." />
+        `;
+        const inp = panel.querySelector("[data-gear-search]");
+        inp.addEventListener("input", () => {
+          el.searchInput.value = inp.value;
+          el.searchInput.dispatchEvent(new Event("input"));
+        });
+      },
+      onFocus(panel) {
+        const inp = panel?.querySelector("[data-gear-search]");
+        if (inp && el.searchInput && inp.value !== el.searchInput.value) inp.value = el.searchInput.value;
+      },
+    },
+  ];
+
+  gearDial?.setLocked?.(false);
+  gearDial?.setContextSlots?.(studyContextSlots);
+
   document.getElementById("cram-icon").innerHTML = ICONS.clock;
   document.getElementById("open-sync-btn").innerHTML = `${ICONS.sync}<span>Đồng bộ 6 ký tự</span>`;
 
   bindEvents();
 
   try {
-    const subjects = await apiFetch("/api/subjects");
-    state.subjects = (subjects || []).filter((s) => s.has_content);
+    const bootPath = `/api/bootstrap?device_session_id=${encodeURIComponent(deviceId)}`;
+    const { data: boot } = await fetchSWR(`bootstrap:${deviceId}`, bootPath);
+    const subjects = boot?.subjects || [];
+    state.subjects = subjects.filter((s) => s.has_content);
+    state.wrongMap.clear();
+    for (const item of boot?.wrong_bank || []) state.wrongMap.set(item.question_id, item);
+    updateDebtBadge();
+
     if (!state.subjects.length) {
       el.subjectSelect.innerHTML = `<option value="">Chưa có môn có đề</option>`;
       el.resultMeta.textContent = "0 môn có dữ liệu";
       el.readView.innerHTML = `<div class="card empty-state">Ngân hàng đề chưa có môn học nào được xuất bản.</div>`;
-      return;
+      return () => {};
     }
     if (!state.subjectSlug || !state.subjects.some((s) => s.slug === state.subjectSlug)) {
       state.subjectSlug = state.subjects[0].slug;
@@ -926,11 +1092,22 @@ async function init() {
       .join("");
   } catch (err) {
     showAlert(`Không kết nối được API: ${err.message}`);
-    return;
+    return () => {};
   }
 
-  await loadWrongBank();
   await fetchQuestions();
+  return () => {
+    if (state.themeBeforeCram) {
+      applyTheme(state.themeBeforeCram, { persist: false });
+      state.themeBeforeCram = null;
+    }
+  };
 }
 
-init();
+if (typeof window !== "undefined" && window.location.pathname.includes("/web-study/")) {
+  const gearDial = mountGearDial({ active: "study", onSpringTap: animateSpringTap });
+  initSplash();
+  mountView({ params: new URLSearchParams(window.location.search), gearDial }).then((unmount) => {
+    registerShell({ routeKey: "study", gearDial, unmount });
+  });
+}
