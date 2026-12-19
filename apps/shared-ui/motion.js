@@ -113,3 +113,42 @@ export function animateCountUp(el, to) {
   };
   requestAnimationFrame(step);
 }
+
+/**
+ * 6B: Lightweight Click Spark / Debt-clear burst (6–8 GPU particles, 280ms).
+ * Respects prefers-reduced-motion and data-theme="focus".
+ */
+export function triggerClickSpark(targetEl, color = "var(--ok)") {
+  if (!targetEl || isMotionDisabled()) return;
+  const rect = targetEl.getBoundingClientRect?.();
+  if (!rect || (rect.width === 0 && rect.height === 0)) return;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const count = 7;
+
+  for (let i = 0; i < count; i++) {
+    const dot = document.createElement("span");
+    dot.className = "hub-spark";
+    dot.style.left = `${cx - 3}px`;
+    dot.style.top = `${cy - 3}px`;
+    dot.style.background = i % 2 === 0 ? color : "var(--highlight)";
+    document.body.appendChild(dot);
+
+    const angle = (Math.PI * 2 * i) / count + (i % 2 ? 0.2 : -0.15);
+    const dist = 22 + (i % 3) * 10;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist;
+
+    if (typeof dot.animate === "function") {
+      dot.animate(
+        [
+          { transform: "translate3d(0,0,0) scale(1)", opacity: 1 },
+          { transform: `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0) scale(0.25)`, opacity: 0 },
+        ],
+        { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+      ).onfinish = () => dot.remove();
+    } else {
+      dot.remove();
+    }
+  }
+}

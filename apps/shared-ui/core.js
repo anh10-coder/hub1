@@ -14,7 +14,7 @@ const DEVICE_KEY = "hub_v2_device_session_id";
 const ACTIVITY_KEY = "hub_v2_activity";
 
 export const THEME_OPTIONS = [
-  ["paper", "Sáng"],
+  ["paper", "Giấy"],
   ["night", "Đêm"],
   ["sepia", "Ấm"],
   ["focus", "Tập trung"],
@@ -61,16 +61,63 @@ export function applyFontScale(scale) {
   return next;
 }
 
-export function applyTheme(theme, { examSafe = false, persist = true } = {}) {
+export function applyTheme(theme, { examSafe = false, persist = true, origin = null } = {}) {
   const allowedIds = examSafe ? EXAM_SAFE_THEME_IDS : new Set(THEME_OPTIONS.map(([id]) => id));
   const next = allowedIds.has(theme) ? theme : "paper";
-  document.documentElement.setAttribute("data-theme", next);
-  if (persist) {
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
+  const current = document.documentElement.getAttribute("data-theme") || "paper";
+
+  const commit = () => {
+    document.documentElement.setAttribute("data-theme", next);
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+    }
+    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.themeOption === next));
+    });
+  };
+
+  // 4A: Circular clip-path View Transition reveal from tap/click origin
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const canReveal =
+    origin &&
+    next !== current &&
+    next !== "focus" &&
+    !reduced &&
+    typeof document.startViewTransition === "function" &&
+    typeof document.documentElement.animate === "function";
+
+  if (!canReveal) {
+    commit();
+    return next;
   }
-  document.querySelectorAll("[data-theme-option]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.themeOption === next));
-  });
+
+  const x = Number.isFinite(origin.x) ? origin.x : window.innerWidth / 2;
+  const y = Number.isFinite(origin.y) ? origin.y : window.innerHeight / 2;
+  const maxR = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+  const root = document.documentElement;
+  root.classList.add("theme-vt-active");
+  const vt = document.startViewTransition(commit);
+  vt.ready
+    .then(() => {
+      root.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${Math.ceil(maxR)}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 340,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        }
+      );
+    })
+    .catch(() => {});
+  vt.finished.finally(() => root.classList.remove("theme-vt-active"));
   return next;
 }
 
@@ -137,7 +184,16 @@ export function initTheme(containerSelector = "[data-theme-switcher]", options =
     });
     panel.addEventListener("click", (ev) => {
       const themeBtn = ev.target.closest("[data-theme-option]");
-      if (themeBtn) applyTheme(themeBtn.dataset.themeOption, { examSafe });
+      if (themeBtn) {
+        const rect = themeBtn.getBoundingClientRect();
+        applyTheme(themeBtn.dataset.themeOption, {
+          examSafe,
+          origin: {
+            x: ev.clientX || rect.left + rect.width / 2,
+            y: ev.clientY || rect.top + rect.height / 2,
+          },
+        });
+      }
       const fontBtn = ev.target.closest("[data-font-option]");
       if (fontBtn) applyFontScale(fontBtn.dataset.fontOption);
     });

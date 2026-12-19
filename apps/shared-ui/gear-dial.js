@@ -24,6 +24,55 @@ const NAV_LINKS = [
 ];
 
 const SLOT_STEP_DEG = 38;
+const HAPTIC_KEY = "hub_v2_haptic_sound";
+
+// 2A: Lightweight SVG detent ring (single circle with dashed teeth)
+const GEAR_TEETH_SVG = `<svg class="gear-teeth-ring" data-gear-ring viewBox="0 0 200 200" fill="none" aria-hidden="true">
+  <circle cx="100" cy="100" r="94" stroke="currentColor" stroke-width="6" stroke-dasharray="3 9.25" stroke-linecap="butt"/>
+  <circle cx="100" cy="100" r="86" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+</svg>`;
+
+let hapticCtx = null;
+
+function readHapticEnabled() {
+  try {
+    const raw = localStorage.getItem(HAPTIC_KEY);
+    return raw === null ? true : raw === "1";
+  } catch {
+    return true;
+  }
+}
+
+function playPenClick(enabled, examLocked) {
+  if (!enabled || examLocked) return;
+  if (document.documentElement.getAttribute("data-theme") === "focus") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!hapticCtx) hapticCtx = new AC();
+    if (hapticCtx.state === "suspended") hapticCtx.resume().catch(() => {});
+    const now = hapticCtx.currentTime;
+    const len = Math.floor(hapticCtx.sampleRate * 0.016);
+    const buf = hapticCtx.createBuffer(1, len, hapticCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+    }
+    const src = hapticCtx.createBufferSource();
+    src.buffer = buf;
+    const filter = hapticCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 2600;
+    filter.Q.value = 2.4;
+    const gain = hapticCtx.createGain();
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+    src.connect(filter).connect(gain).connect(hapticCtx.destination);
+    src.start(now);
+    src.stop(now + 0.018);
+  } catch {}
+}
 
 export function mountGearDial({
   active = "portal",
@@ -51,6 +100,8 @@ export function mountGearDial({
     dragMoved: false,
     rafId: null,
     audioActive: false,
+    hapticEnabled: readHapticEnabled(),
+    lastDetentIdx: 0,
     slots: [],
   };
 
@@ -83,7 +134,7 @@ export function mountGearDial({
     <div class="gear-dock" data-gear-dock>
       <div class="gear-panel" data-gear-panel hidden role="dialog" aria-label="Bảng điều khiển nhanh"></div>
       <div class="gear-arc-stage" data-gear-arc hidden>
-        <div class="gear-arc-track" aria-hidden="true"></div>
+        <div class="gear-arc-track" aria-hidden="true">${GEAR_TEETH_SVG}</div>
         <div class="gear-arc-items" data-gear-items></div>
       </div>
       <button type="button" class="gear-fab" data-gear-toggle aria-label="Mở thanh bánh răng điều khiển" aria-expanded="false">
@@ -99,6 +150,7 @@ export function mountGearDial({
   const arcItemsEl = root.querySelector("[data-gear-items]");
   const fabBtn = root.querySelector("[data-gear-toggle]");
   const cogEl = root.querySelector("[data-gear-cog]");
+  const ringEl = root.querySelector("[data-gear-ring]");
   const dotEl = root.querySelector("[data-gear-dot]");
 
   const panelMap = new Map();
@@ -143,12 +195,38 @@ export function mountGearDial({
           <button type="button" data-font-option="md" aria-pressed="${activeScale === "md"}">A</button>
           <button type="button" data-font-option="lg" aria-pressed="${activeScale === "lg"}">A+</button>
         </div>
+        ${
+          examSafe
+            ? ""
+            : `<button type="button" class="gear-sound-btn" data-haptic-toggle aria-pressed="${state.hapticEnabled}">
+                 <span>Âm thanh "tách" nắp bút</span>
+                 <span data-haptic-label>${state.hapticEnabled ? "Bật" : "Tắt"}</span>
+               </button>`
+        }
       `;
       div.addEventListener("click", (ev) => {
         const themeBtn = ev.target.closest("[data-theme-option]");
-        if (themeBtn) applyTheme(themeBtn.dataset.themeOption, { examSafe });
+        if (themeBtn) {
+          const rect = themeBtn.getBoundingClientRect();
+          applyTheme(themeBtn.dataset.themeOption, {
+            examSafe,
+            origin: {
+              x: ev.clientX || rect.left + rect.width / 2,
+              y: ev.clientY || rect.top + rect.height / 2,
+            },
+          });
+        }
         const fontBtn = ev.target.closest("[data-font-option]");
         if (fontBtn) applyFontScale(fontBtn.dataset.fontOption);
+        const hapticBtn = ev.target.closest("[data-haptic-toggle]");
+        if (hapticBtn) {
+          state.hapticEnabled = !state.hapticEnabled;
+          try { localStorage.setItem(HAPTIC_KEY, state.hapticEnabled ? "1" : "0"); } catch {}
+          hapticBtn.setAttribute("aria-pressed", String(state.hapticEnabled));
+          const lbl = hapticBtn.querySelector("[data-haptic-label]");
+          if (lbl) lbl.textContent = state.hapticEnabled ? "Bật" : "Tắt";
+          if (state.hapticEnabled) playPenClick(true, state.examLocked);
+        }
       });
       panelHost.appendChild(div);
       panelMap.set("look", div);
@@ -239,8 +317,18 @@ export function mountGearDial({
       btn.setAttribute("aria-current", idx === curIdx ? "true" : "false");
     });
 
-    cogEl.style.transform = `rotate(${(state.dialPos * 45 + (state.open ? 30 : 0)).toFixed(1)}deg)`;
-    if (state.open) syncActivePanel();
+    const degRot = state.dialPos * 45 + (state.open ? 30 : 0);
+    cogEl.style.transform = `rotate(${degRot.toFixed(1)}deg)`;
+    if (ringEl) {
+      ringEl.style.transform = `rotate(${(state.dialPos * SLOT_STEP_DEG * (desktop ? 1 : -1)).toFixed(1)}deg)`;
+    }
+    if (state.open) {
+      if (curIdx !== state.lastDetentIdx) {
+        state.lastDetentIdx = curIdx;
+        playPenClick(state.hapticEnabled, state.examLocked);
+      }
+      syncActivePanel();
+    }
   }
 
   function animateToTarget(targetIdx) {
@@ -295,12 +383,14 @@ export function mountGearDial({
     fabBtn.setAttribute("aria-expanded", String(state.open));
     fabBtn.setAttribute("aria-label", state.open ? "Đóng thanh bánh răng" : "Mở thanh bánh răng điều khiển");
     if (typeof onSpringTap === "function") onSpringTap(fabBtn);
+    playPenClick(state.hapticEnabled, state.examLocked);
 
     if (state.open) {
       if (focusSlotId) {
         const found = state.slots.findIndex((s) => s.id === focusSlotId);
         if (found >= 0) state.dialPos = found;
       }
+      state.lastDetentIdx = activeIndex();
       renderPositions();
       syncActivePanel();
     } else {

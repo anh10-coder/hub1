@@ -19,7 +19,7 @@ import {
 } from "../shared-ui/core.js";
 import { mountGearDial } from "../shared-ui/gear-dial.js";
 import { fetchSWR } from "../shared-ui/idb-cache.js";
-import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap } from "../shared-ui/motion.js";
+import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap, triggerClickSpark } from "../shared-ui/motion.js";
 import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
 import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js";
 
@@ -260,7 +260,8 @@ async function jumpToQuestionNumber(num) {
   const targetPage = Math.floor((n - 1) / state.pageSize) + 1;
   if (state.page !== targetPage) {
     state.page = targetPage;
-    await fetchQuestions();
+    el.subjectSelect.style.viewTransitionName = "active-subject-morph";
+  await fetchQuestions();
   } else {
     await renderReadMode();
   }
@@ -291,6 +292,8 @@ function restartPracticeSession() {
 
 function syncModeUI() {
   const isRead = state.mode === "read";
+  const tabsWrap = document.getElementById("mode-tabs");
+  if (tabsWrap) tabsWrap.setAttribute("data-active-idx", isRead ? "0" : "1");
   document.getElementById("tab-read").setAttribute("aria-selected", String(isRead));
   document.getElementById("tab-practice").setAttribute("aria-selected", String(!isRead));
   el.cramToggle.hidden = !isRead;
@@ -365,7 +368,7 @@ async function renderReadMode() {
           <div class="stack-sm">${renderPromptHtml(q.prompt, state.cramMode ? [] : q.media_assets)}</div>
           ${bodyHtml}
           <div class="core-point-box">
-            <strong>Ý cốt lõi:</strong> ${escapeHtml(q.core_point)}
+            <strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span>
           </div>
           ${explainHtml}
         </article>
@@ -473,7 +476,7 @@ async function renderPracticeMode(flip = false) {
       <div id="practice-feedback-box" class="callout ${fb.isCorrect ? "callout-ok" : "callout-danger"} stack-sm" role="status">
         <strong>${fb.headline}</strong>
         ${fb.streakNote ? `<span>${escapeHtml(fb.streakNote)}</span>` : ""}
-        <div class="core-point-box"><strong>Ý cốt lõi:</strong> ${escapeHtml(q.core_point)}</div>
+        <div class="core-point-box"><strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span></div>
         ${q.explanation ? `<p style="font-size: 0.9rem;"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</p>` : ""}
       </div>
     `;
@@ -523,7 +526,9 @@ async function renderPracticeMode(flip = false) {
   await renderMath(card);
   if (flip) animateCardFlip(card, typeof flip === "number" ? flip : 1);
   if (fb?.debtCleared) {
-    animateDebtClear(document.getElementById("practice-feedback-box"));
+    const fbBox = document.getElementById("practice-feedback-box");
+    animateDebtClear(fbBox);
+    triggerClickSpark(fbBox, "var(--ok)");
   }
   el.mobPrevBtn.disabled = state.practiceIndex === 0;
   el.mobMainBtn.textContent = fb ? "Câu tiếp →" : (q.question_type === "part1_mcq" ? "Bỏ qua →" : "Kiểm tra");
@@ -545,7 +550,9 @@ async function renderPracticeMode(flip = false) {
   card.querySelectorAll("[data-pick-mcq]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (state.practiceFeedback) return;
-      state.practiceInput.mcq = Number(btn.dataset.pickMcq);
+      const pickedIdx = Number(btn.dataset.pickMcq);
+      state.practiceInput.mcq = pickedIdx;
+      if (pickedIdx === q.correct_index) triggerClickSpark(btn, "var(--ok)");
       handleCheckPractice(q);
     });
   });
@@ -735,6 +742,9 @@ async function fetchQuestions() {
   }
 
   el.resultMeta.textContent = "Đang tải...";
+  if (state.mode === "read" && el.readView) {
+    el.readView.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>`;
+  }
   const slug = state.subjectSlug;
   const apiPath = `/api/study/${encodeURIComponent(slug)}/questions?page=1&page_size=500`;
   try {
@@ -1095,6 +1105,7 @@ export async function mountView({ params = new URLSearchParams(window.location.s
     return () => {};
   }
 
+  el.subjectSelect.style.viewTransitionName = "active-subject-morph";
   await fetchQuestions();
   return () => {
     if (state.themeBeforeCram) {

@@ -57,9 +57,18 @@ def _prune_fails(ip: str, now: float) -> deque[float]:
     return bucket
 
 
-def _cookie_samesite() -> str:
-    raw = os.getenv("STUDIO_COOKIE_SAMESITE", "strict").strip().lower()
-    return raw if raw in ("strict", "lax", "none") else "strict"
+def _cookie_samesite(request: Request | None = None) -> str:
+    explicit = os.getenv("STUDIO_COOKIE_SAMESITE", "").strip().lower()
+    if explicit in ("strict", "lax", "none"):
+        return explicit
+    # Cross-origin HTTPS (GitHub Pages -> Vercel API) requires SameSite=None; Secure
+    # so HttpOnly 2FA session cookies are sent on subsequent Studio requests.
+    if request is not None:
+        origin = (request.headers.get("origin") or "").strip().lower()
+        host = (request.headers.get("host") or request.url.hostname or "").split(":")[0].lower()
+        if origin.startswith("https://") and host and not origin.startswith(f"https://{host}"):
+            return "none"
+    return "strict"
 
 
 def _verify_totp_no_replay(secret: str, code: str) -> bool:
@@ -119,7 +128,7 @@ def studio_login(req: StudioLoginRequest, request: Request, response: Response) 
         max_age=STUDIO_SESSION_TTL,
         httponly=True,
         secure=True,
-        samesite=_cookie_samesite(),  # type: ignore[arg-type]
+        samesite=_cookie_samesite(request),  # type: ignore[arg-type]
         path="/",
     )
     expires_iso = datetime.fromtimestamp(exp, tz=timezone.utc).isoformat()
@@ -137,7 +146,7 @@ def studio_logout(request: Request, response: Response) -> StudioSessionResponse
         path="/",
         httponly=True,
         secure=True,
-        samesite=_cookie_samesite(),  # type: ignore[arg-type]
+        samesite=_cookie_samesite(request),  # type: ignore[arg-type]
     )
     return StudioSessionResponse(authenticated=False, expires_at=None)
 

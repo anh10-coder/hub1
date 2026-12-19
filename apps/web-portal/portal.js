@@ -130,10 +130,20 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
       .join("");
 
     const cards = subjectsContainer.querySelectorAll(".subject-card");
-    animateStagger(cards, 0.04);
     cards.forEach((card) => {
-      card.addEventListener("pointerdown", () => animateSpringTap(card));
+      card.classList.add("content-emerge");
+      card.addEventListener("pointerdown", () => {
+        animateSpringTap(card);
+        // 3A: Mark only the clicked card for smooth View Transition morph into study header
+        document.querySelectorAll("[data-vt-morph]").forEach((el) => {
+          el.style.viewTransitionName = "";
+          el.removeAttribute("data-vt-morph");
+        });
+        card.style.viewTransitionName = "active-subject-morph";
+        card.setAttribute("data-vt-morph", "1");
+      });
     });
+    animateStagger(cards, 0.04);
 
     // Speculatively prefetch top active subject bank during idle time
     const firstSlug = visible[0]?.slug;

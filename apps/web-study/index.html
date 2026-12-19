@@ -40,8 +40,24 @@
       gap: var(--sp-3);
     }
     @media (min-width: 768px) {
-      .filter-bar { grid-template-columns: 1fr 1.2fr 0.9fr 1.4fr; }
+      .filter-bar { grid-template-columns: 1fr 1.5fr; }
+      .filter-bar-more { grid-template-columns: 1.2fr 1fr auto; }
     }
+    .study-more-filters > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      min-height: 40px;
+      padding: 4px 2px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+      list-style: none;
+    }
+    .study-more-filters > summary::-webkit-details-marker { display: none; }
+    .study-more-filters[open] > summary { margin-bottom: var(--sp-2); }
     .cram-switch {
       display: inline-flex;
       align-items: center;
@@ -243,11 +259,12 @@
 
   <main id="main-content" class="container stack">
     <div class="row-between">
-      <div class="mode-tabs" role="tablist" aria-label="Chế độ học" style="flex: 1; max-width: 440px;">
-        <button type="button" class="mode-tab" role="tab" id="tab-read" data-mode="read" aria-selected="true">
+      <div class="pill-tabs" id="mode-tabs" data-active-idx="0" role="tablist" aria-label="Chế độ học" style="flex: 1; max-width: 440px;">
+        <span class="pill-thumb" aria-hidden="true"></span>
+        <button type="button" class="pill-tab-btn" role="tab" id="tab-read" data-mode="read" aria-selected="true">
           Đọc Đề Cương
         </button>
-        <button type="button" class="mode-tab" role="tab" id="tab-practice" data-mode="practice" aria-selected="false">
+        <button type="button" class="pill-tab-btn" role="tab" id="tab-practice" data-mode="practice" aria-selected="false">
           Luyện Câu &amp; Sổ Nợ
         </button>
       </div>
@@ -256,70 +273,77 @@
       </button>
     </div>
 
-    <!-- Bộ lọc chung trên 1 nguồn dữ liệu -->
-    <section class="card stack-sm" aria-label="Bộ lọc đề cương">
+    <!-- Bộ lọc & Mục lục tinh gọn trên 1 thẻ duy nhất -->
+    <section class="card stack-sm" aria-label="Bộ lọc và mục lục đề cương">
       <div class="filter-bar">
-        <div class="stack-sm">
+        <div class="stack-xs">
           <label for="subject-select" style="font-size: 0.8rem; font-weight: 600;">Môn học</label>
           <select id="subject-select" class="select"></select>
         </div>
-        <div class="stack-sm">
-          <label for="chapter-select" style="font-size: 0.8rem; font-weight: 600;">Chương / Chủ đề</label>
-          <select id="chapter-select" class="select"><option value="">Tất cả chương</option></select>
-        </div>
-        <div class="stack-sm">
-          <label for="type-select" style="font-size: 0.8rem; font-weight: 600;">Dạng câu THPT</label>
-          <select id="type-select" class="select">
-            <option value="">Tất cả 3 phần</option>
-            <option value="part1_mcq">Phần I · Trắc nghiệm</option>
-            <option value="part2_tf4">Phần II · Đúng/Sai 4 ý</option>
-            <option value="part3_short">Phần III · Trả lời ngắn</option>
-          </select>
-        </div>
-        <div class="stack-sm">
-          <label for="search-input" style="font-size: 0.8rem; font-weight: 600;">Tìm câu / từ khóa tiếng Việt</label>
+        <div class="stack-xs">
+          <label for="search-input" style="font-size: 0.8rem; font-weight: 600;">Tìm nhanh hoặc nhảy câu (#18)</label>
           <input id="search-input" class="input" type="search" placeholder="VD: #18, dan so, do thi hoa...">
         </div>
       </div>
 
-      <div class="row-between" style="padding-top: var(--sp-2);">
-        <div class="study-tools-row">
+      <div class="row-between" style="padding-top: 2px;">
+        <div class="study-tools-row" style="padding-top: 0;">
           <button type="button" id="cram-toggle" class="cram-switch" role="switch" aria-checked="false">
             <span id="cram-icon"></span>
             <span>15 phút trước giờ G</span>
           </button>
           <div id="practice-controls" class="study-tools-row" style="padding-top: 0;" hidden>
-            <button type="button" id="restart-practice-btn" class="btn">Làm lại từ đầu</button>
-            <button type="button" id="shuffle-q-btn" class="toggle-pill" role="switch" aria-checked="false">Đảo câu hỏi</button>
+            <button type="button" id="restart-practice-btn" class="btn">Làm lại</button>
+            <button type="button" id="shuffle-q-btn" class="toggle-pill" role="switch" aria-checked="false">Đảo câu</button>
             <button type="button" id="shuffle-opt-btn" class="toggle-pill" role="switch" aria-checked="false">Đảo đáp án</button>
             <button type="button" id="retry-wrong-btn" class="toggle-pill" aria-pressed="false" disabled>
-              Làm lại câu sai (<span id="session-wrong-count">0</span>)
+              Câu sai (<span id="session-wrong-count">0</span>)
             </button>
             <button type="button" id="debt-only-toggle" class="btn" aria-pressed="false">
-              Chỉ làm Sổ nợ (<span id="debt-count-label">0</span>)
+              Sổ nợ (<span id="debt-count-label">0</span>)
             </button>
           </div>
         </div>
-        <span id="result-meta" class="text-muted" style="font-size: 0.875rem;">Đang tải dữ liệu...</span>
-      </div>
-    </section>
-
-    <!-- MỤC LỤC CÂU HỎI & NHẢY NHANH TỚI SỐ CÂU -->
-    <section class="card stack-sm" aria-label="Mục lục câu hỏi">
-      <div class="row-between">
         <div class="row" style="gap: 8px;">
-          <button type="button" id="toc-toggle-btn" class="btn" aria-expanded="false" aria-controls="toc-grid">
-            Mục lục câu hỏi (<span id="toc-total-label">0</span>)
-          </button>
           <span id="session-stats-badge" class="badge" hidden>Đúng 0 · Sai 0</span>
+          <span id="result-meta" class="text-muted" style="font-size: 0.85rem;">Đang tải...</span>
         </div>
-        <form id="jump-form" class="jump-form">
-          <label for="jump-num-input" class="sr-only">Nhập số câu cần đến</label>
-          <input id="jump-num-input" class="input mono" type="number" min="1" placeholder="Câu #">
-          <button type="submit" class="btn">Đi</button>
-        </form>
       </div>
-      <div id="toc-grid" class="toc-grid" hidden></div>
+
+      <details class="study-more-filters" style="border-top: 1px solid var(--border); padding-top: 4px;">
+        <summary>
+          <span>Bộ lọc nâng cao &amp; Mục lục câu hỏi ▾</span>
+          <span class="text-muted mono" style="font-size: 0.8rem;" id="toc-total-label">0</span>
+        </summary>
+        <div class="stack-sm">
+          <div class="filter-bar filter-bar-more">
+            <div class="stack-xs">
+              <label for="chapter-select" style="font-size: 0.8rem; font-weight: 600;">Chương / Chủ đề</label>
+              <select id="chapter-select" class="select"><option value="">Tất cả chương</option></select>
+            </div>
+            <div class="stack-xs">
+              <label for="type-select" style="font-size: 0.8rem; font-weight: 600;">Dạng câu THPT</label>
+              <select id="type-select" class="select">
+                <option value="">Tất cả 3 phần</option>
+                <option value="part1_mcq">Phần I · Trắc nghiệm</option>
+                <option value="part2_tf4">Phần II · Đúng/Sai 4 ý</option>
+                <option value="part3_short">Phần III · Trả lời ngắn</option>
+              </select>
+            </div>
+            <div class="stack-xs">
+              <label for="jump-num-input" style="font-size: 0.8rem; font-weight: 600;">Nhảy tới câu</label>
+              <form id="jump-form" class="jump-form">
+                <input id="jump-num-input" class="input mono" type="number" min="1" placeholder="#">
+                <button type="submit" class="btn">Đi</button>
+              </form>
+            </div>
+          </div>
+          <button type="button" id="toc-toggle-btn" class="btn" aria-expanded="false" aria-controls="toc-grid" style="align-self: flex-start;">
+            Mở lưới Mục lục câu hỏi
+          </button>
+          <div id="toc-grid" class="toc-grid" hidden></div>
+        </div>
+      </details>
     </section>
 
     <div id="study-alert" role="status" aria-live="polite" hidden></div>

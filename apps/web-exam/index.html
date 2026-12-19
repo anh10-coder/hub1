@@ -212,9 +212,15 @@
           <span class="badge badge-warn">Cắm cờ</span>
         </div>
         <div id="question-map" class="q-map-grid"></div>
-        <button type="button" id="submit-exam-btn" class="btn btn-ok" style="width: 100%;">
-          Nộp bài thi
-        </button>
+        <!-- 9A: Slide-to-submit track (prevents accidental tap during live exam) -->
+        <div class="slide-submit" id="slide-submit-track" role="group" aria-label="Kéo sang phải để nộp bài thi">
+          <div class="slide-submit-fill" id="slide-submit-fill" aria-hidden="true"></div>
+          <span class="slide-submit-label" id="slide-submit-label">Kéo để nộp bài →</span>
+          <button type="button" class="slide-submit-thumb" id="slide-submit-thumb" aria-label="Kéo nút này sang phải hoặc nhấn Enter để nộp bài thi">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+        <button type="button" id="submit-exam-btn" class="sr-only" tabindex="-1">Nộp bài thi</button>
       </aside>
     </section>
 

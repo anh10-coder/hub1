@@ -330,82 +330,205 @@ function drawScoreCardCanvas(result, parts, rankText) {
   if (!ctx) return;
   const W = canvas.width;
   const H = canvas.height;
+  const ratioAll = result.max_score > 0 ? result.score / result.max_score : 0;
 
-  // Clean high-contrast academic poster palette (no cluttered gradients)
-  ctx.fillStyle = "#0D1420";
+  // 11A: Boarding Pass × Kỷ yếu Nắng Chiều × Giấy Mực Nhật
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#DCEBFA");
+  bg.addColorStop(0.55, "#F2F4EC");
+  bg.addColorStop(1, "#FAF1D6");
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = "#141E2E";
-  ctx.fillRect(56, 56, W - 112, H - 112);
-  ctx.strokeStyle = "#3A4F6E";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(56, 56, W - 112, H - 112);
+  // 2 subtle diagonal afternoon sunbeams
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+  ctx.beginPath();
+  ctx.moveTo(W * 0.12, 0); ctx.lineTo(W * 0.36, 0);
+  ctx.lineTo(W * 0.04, H); ctx.lineTo(-W * 0.18, H);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255, 246, 210, 0.30)";
+  ctx.beginPath();
+  ctx.moveTo(W * 0.62, 0); ctx.lineTo(W * 0.80, 0);
+  ctx.lineTo(W * 0.48, H); ctx.lineTo(W * 0.30, H);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
 
-  // Header badge
-  ctx.fillStyle = "#60A5FA";
-  ctx.fillRect(104, 108, 264, 52);
-  ctx.fillStyle = "#0A101B";
-  ctx.font = "bold 28px monospace";
-  ctx.fillText("HUB v2 · THPT", 124, 144);
+  // Ticket geometry
+  const tx = 64, ty = 72, tw = W - 128, th = H - 144, tearY = 856;
+  ctx.save();
+  ctx.shadowColor = "rgba(24, 38, 62, 0.14)";
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = "#FDFCF8";
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, th, 28);
+  ctx.fill();
+  ctx.restore();
 
-  ctx.fillStyle = "#9EB0C7";
-  ctx.font = "600 26px sans-serif";
-  ctx.fillText(`MÃ PHÒNG: ${result.room_code}`, W - 360, 144);
+  ctx.strokeStyle = "#CBD2DB";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, th, 28);
+  ctx.stroke();
 
-  // Title & Student
-  ctx.fillStyle = "#E8EEF7";
-  ctx.font = "bold 46px sans-serif";
-  ctx.fillText(result.student_name.slice(0, 28), 104, 240);
+  // Top ink accent bar
+  ctx.fillStyle = "#2A5899";
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, 14, [28, 28, 0, 0]);
+  ctx.fill();
 
-  ctx.fillStyle = "#9EB0C7";
+  // Header row
+  ctx.fillStyle = "#2A5899";
+  ctx.beginPath();
+  ctx.roundRect(tx + 48, ty + 54, 244, 46, 8);
+  ctx.fill();
+  ctx.fillStyle = "#FDFCF8";
+  ctx.font = "bold 24px monospace";
+  ctx.fillText("HUB v2 · KỶ YẾU", tx + 68, ty + 85);
+
+  ctx.fillStyle = "#526071";
+  ctx.font = "700 24px monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(`PHÒNG ${result.room_code}`, tx + tw - 48, ty + 85);
+  ctx.textAlign = "left";
+
+  // Student & Exam title
+  ctx.fillStyle = "#1E293B";
+  ctx.font = "bold 50px sans-serif";
+  ctx.fillText(String(result.student_name || "").slice(0, 26), tx + 48, ty + 186);
+
+  ctx.fillStyle = "#526071";
   ctx.font = "500 28px sans-serif";
-  ctx.fillText((state.title || "Bài thi trực tuyến").slice(0, 42), 104, 290);
+  ctx.fillText((state.title || "Bài thi trực tuyến THPT").slice(0, 42), tx + 48, ty + 236);
 
-  // Big Score Panel
-  ctx.fillStyle = "#1B283D";
-  ctx.fillRect(104, 340, W - 208, 220);
-  ctx.fillStyle = "#34D399";
-  ctx.font = "bold 116px monospace";
-  ctx.fillText(`${result.score.toFixed(2)}`, 144, 480);
-
-  ctx.fillStyle = "#9EB0C7";
-  ctx.font = "600 40px monospace";
-  ctx.fillText(`/ ${result.max_score.toFixed(2)} điểm`, 480, 480);
-
-  ctx.fillStyle = "#E8EEF7";
-  ctx.font = "600 26px sans-serif";
-  ctx.fillText(
-    `Thời gian: ${formatDuration(result.duration_seconds)}   ·   Rời tab: ${result.tab_switch_count}   ·   ${rankText}`,
-    144,
-    532
-  );
+  // Thin rule
+  ctx.strokeStyle = "#E2E6EC";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(tx + 48, ty + 274);
+  ctx.lineTo(tx + tw - 48, ty + 274);
+  ctx.stroke();
 
   // 3-Part Breakdown Bars
-  let y = 630;
+  let y = ty + 332;
   for (const key of ["part1_mcq", "part2_tf4", "part3_short"]) {
     const p = parts[key];
-    ctx.fillStyle = "#E8EEF7";
-    ctx.font = "bold 30px sans-serif";
-    ctx.fillText(p.label, 104, y);
-    ctx.fillStyle = "#60A5FA";
-    ctx.font = "bold 30px monospace";
-    const scoreTxt = `${p.earned.toFixed(2)} / ${p.max.toFixed(2)}đ`;
-    ctx.fillText(scoreTxt, W - 340, y);
+    ctx.fillStyle = "#1E293B";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(p.label, tx + 48, y);
+    ctx.fillStyle = "#2A5899";
+    ctx.font = "bold 28px monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${p.earned.toFixed(2)} / ${p.max.toFixed(2)}đ`, tx + tw - 48, y);
+    ctx.textAlign = "left";
 
-    const barW = W - 208;
+    const barW = tw - 96;
     const ratio = p.max > 0 ? Math.min(1, p.earned / p.max) : 0;
-    ctx.fillStyle = "#26354C";
-    ctx.fillRect(104, y + 20, barW, 24);
-    ctx.fillStyle = key === "part2_tf4" ? "#34D399" : "#60A5FA";
-    ctx.fillRect(104, y + 20, Math.round(barW * ratio), 24);
-    y += 140;
+    ctx.fillStyle = "#E9EDF2";
+    ctx.beginPath();
+    ctx.roundRect(tx + 48, y + 18, barW, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = key === "part2_tf4" ? "#1F8A68" : key === "part3_short" ? "#B85332" : "#2A5899";
+    if (ratio > 0) {
+      ctx.beginPath();
+      ctx.roundRect(tx + 48, y + 18, Math.max(18, Math.round(barW * ratio)), 20, 10);
+      ctx.fill();
+    }
+    y += 110;
   }
 
-  // Footer
-  ctx.fillStyle = "#9EB0C7";
-  ctx.font = "500 24px monospace";
-  const stamp = new Date(result.submitted_at).toLocaleString("vi-VN");
-  ctx.fillText(`Chấm tự động phía máy chủ · ${stamp}`, 104, H - 110);
+  // Right / Wrong Dot Strip (per question)
+  const details = Array.isArray(result.details) ? result.details : [];
+  if (details.length > 0) {
+    ctx.fillStyle = "#526071";
+    ctx.font = "600 22px sans-serif";
+    ctx.fillText(`Chuỗi ${details.length} câu làm bài:`, tx + 48, ty + 686);
+    const maxPerRow = 18;
+    const step = Math.min(42, Math.floor((tw - 96) / Math.min(details.length, maxPerRow)));
+    details.slice(0, 36).forEach((d, idx) => {
+      const r = Math.floor(idx / maxPerRow);
+      const c = idx % maxPerRow;
+      const cx = tx + 60 + c * step;
+      const cy = ty + 722 + r * 30;
+      const full = Number(d.max_score) > 0 && Number(d.earned_score) >= Number(d.max_score) - 1e-6;
+      const partial = !full && Number(d.earned_score) > 0;
+      ctx.fillStyle = full ? "#1F8A68" : partial ? "#D49B27" : "#C24635";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // Perforated tear-line + side notches
+  ctx.save();
+  ctx.setLineDash([12, 10]);
+  ctx.strokeStyle = "#B8C1CC";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(tx + 28, tearY);
+  ctx.lineTo(tx + tw - 28, tearY);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = "#E8EEF0";
+  ctx.beginPath(); ctx.arc(tx, tearY, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(tx + tw, tearY, 22, 0, Math.PI * 2); ctx.fill();
+
+  // Bottom Boarding-Pass Stub: Score + Yellow Highlighter + Vermilion Hanko Stamp
+  ctx.fillStyle = "#F6E27F";
+  ctx.beginPath();
+  ctx.roundRect(tx + 44, tearY + 136, 336, 44, 6);
+  ctx.fill();
+
+  ctx.fillStyle = "#1E293B";
+  ctx.font = "bold 120px monospace";
+  ctx.fillText(result.score.toFixed(2), tx + 48, tearY + 168);
+
+  ctx.fillStyle = "#526071";
+  ctx.font = "600 34px monospace";
+  ctx.fillText(`/ ${result.max_score.toFixed(2)} đ`, tx + 394, tearY + 158);
+
+  const note =
+    ratioAll >= 0.85 ? "Vững phong độ! Đích đến rất gần."
+    : ratioAll >= 0.65 ? "Tiến bộ đều — ôn thêm vài ý là chắc tay."
+    : "Một lần luyện là một bước tiến lên.";
+  ctx.fillStyle = "#2A5899";
+  ctx.font = "600 28px sans-serif";
+  ctx.fillText(note, tx + 48, tearY + 236);
+
+  ctx.fillStyle = "#526071";
+  ctx.font = "500 23px monospace";
+  ctx.fillText(
+    `${formatDuration(result.duration_seconds)}  ·  Rời tab: ${result.tab_switch_count}  ·  ${rankText}`,
+    tx + 48,
+    tearY + 292
+  );
+  ctx.font = "500 21px monospace";
+  ctx.fillText(
+    `Chấm máy chủ · ${new Date(result.submitted_at).toLocaleString("vi-VN")}`,
+    tx + 48,
+    tearY + 340
+  );
+
+  // Red vermilion hanko stamp
+  const stampLabel = ratioAll >= 0.85 ? "XUẤT SẮC" : ratioAll >= 0.5 ? "ĐẠT" : "CỐ GẮNG";
+  ctx.save();
+  ctx.translate(tx + tw - 128, tearY + 178);
+  ctx.rotate(-0.14);
+  ctx.strokeStyle = "#B83A28";
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#B83A28";
+  ctx.font = "bold 24px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(stampLabel, 0, -4);
+  ctx.font = "bold 16px monospace";
+  ctx.fillText("HUB V2", 0, 22);
+  ctx.restore();
 }
 
 async function renderResults() {
@@ -630,6 +753,62 @@ function bindEvents() {
     renderActiveQuestion();
   });
   el.submitBtn.addEventListener("click", () => submitExam(false));
+
+  // 9A: Slide-to-submit track (Pointer Events, zero dependencies, exam-isolated)
+  const slideTrack = document.getElementById("slide-submit-track");
+  const slideThumb = document.getElementById("slide-submit-thumb");
+  const slideFill = document.getElementById("slide-submit-fill");
+  const slideLabel = document.getElementById("slide-submit-label");
+  if (slideTrack && slideThumb && slideFill && slideLabel) {
+    let dragging = false;
+    let startX = 0;
+    let curX = 0;
+    const maxDrag = () => Math.max(0, slideTrack.clientWidth - slideThumb.offsetWidth - 8);
+    const applySlide = (x) => {
+      const m = maxDrag();
+      curX = Math.max(0, Math.min(m, x));
+      const pct = m > 0 ? curX / m : 0;
+      slideThumb.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)`;
+      slideFill.style.transform = `scaleX(${pct.toFixed(3)})`;
+    };
+    const resetSlide = () => {
+      slideTrack.classList.remove("is-done");
+      slideLabel.textContent = "Kéo để nộp bài →";
+      applySlide(0);
+    };
+    slideThumb.addEventListener("pointerdown", (ev) => {
+      if (state.submitting) return;
+      dragging = true;
+      startX = ev.clientX - curX;
+      try { slideThumb.setPointerCapture(ev.pointerId); } catch {}
+    });
+    slideThumb.addEventListener("pointermove", (ev) => {
+      if (!dragging) return;
+      applySlide(ev.clientX - startX);
+    });
+    const finishDrag = (ev) => {
+      if (!dragging) return;
+      dragging = false;
+      try { slideThumb.releasePointerCapture(ev.pointerId); } catch {}
+      const m = maxDrag();
+      if (m > 0 && curX / m >= 0.85) {
+        slideTrack.classList.add("is-done");
+        slideLabel.textContent = "Đang nộp bài...";
+        applySlide(m);
+        submitExam(false);
+      } else {
+        resetSlide();
+      }
+    };
+    slideThumb.addEventListener("pointerup", finishDrag);
+    slideThumb.addEventListener("pointercancel", finishDrag);
+    slideThumb.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        submitExam(false);
+      }
+    });
+  }
 
   document.getElementById("download-card-btn").addEventListener("click", () => {
     const canvas = document.getElementById("score-canvas");
