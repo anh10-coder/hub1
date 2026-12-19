@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HUB v2 — Luyện Đề Cương & Dọn Sổ Nợ</title>
+  <title>HUB 12 — Ôn Đề Cương</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
   <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t==="ambient")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,81 +11,62 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
   <link rel="stylesheet" href="../shared-ui/tokens.css">
   <style>
-    .mode-tabs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--sp-2);
-      padding: 4px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: var(--r-md);
+    .omni-tabs {
+      height: 36px;
+      padding: 3px;
     }
-    .mode-tab {
-      min-height: 44px;
-      border: 0;
-      border-radius: calc(var(--r-md) - 2px);
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 700;
-      cursor: pointer;
+    .omni-tabs .pill-thumb {
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
     }
-    .mode-tab[aria-selected="true"] {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow-sm);
+    .omni-tabs .pill-tab-btn {
+      min-height: 30px;
+      padding: 0 12px;
+      font-size: 0.78rem;
     }
-    .filter-bar {
+    .omni-tools {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .drawer-filters {
       display: grid;
       grid-template-columns: 1fr;
-      gap: var(--sp-3);
+      gap: 8px;
     }
-    @media (min-width: 768px) {
-      .filter-bar { grid-template-columns: 1fr 1.5fr; }
-      .filter-bar-more { grid-template-columns: 1.2fr 1fr auto; }
+    @media (min-width: 680px) {
+      .drawer-filters {
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+        align-items: center;
+      }
     }
-    .study-more-filters > summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--sp-2);
-      min-height: 40px;
-      padding: 4px 2px;
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--primary);
-      cursor: pointer;
-      list-style: none;
+    .drawer-filters .select {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 0.82rem;
     }
-    .study-more-filters > summary::-webkit-details-marker { display: none; }
-    .study-more-filters[open] > summary { margin-bottom: var(--sp-2); }
-    .cram-switch {
+    .jump-form {
       display: inline-flex;
       align-items: center;
-      gap: var(--sp-2);
-      min-height: 44px;
-      padding: 0 var(--sp-3);
-      border-radius: var(--r-md);
-      border: 1px solid var(--warn-border);
-      background: var(--warn-soft);
-      color: var(--text);
-      font-weight: 600;
-      cursor: pointer;
+      gap: 4px;
     }
-    .cram-switch[aria-checked="true"] {
-      background: var(--warn);
-      color: #ffffff;
-      border-color: var(--warn);
+    .jump-form input {
+      width: 68px;
+      min-height: 36px;
+      height: 36px;
+      padding: 0 8px;
+      text-align: center;
+      font-size: 0.82rem;
     }
-    [data-theme="night"] .cram-switch[aria-checked="true"],
-    [data-theme="focus"] .cram-switch[aria-checked="true"] {
-      color: #09090b;
-    }
-    .opt-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+    .opt-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
     .opt-item {
       display: flex;
       align-items: flex-start;
       gap: var(--sp-3);
-      padding: var(--sp-3);
+      padding: 10px 14px;
       border-radius: var(--r-md);
       border: 1px solid var(--border);
       background: var(--surface);
@@ -114,18 +95,19 @@
       grid-template-columns: minmax(0, 1fr) auto;
       gap: var(--sp-3);
       align-items: center;
-      padding: var(--sp-3);
+      padding: 10px 14px;
       border: 1px solid var(--border);
       border-radius: var(--r-md);
     }
-    .tf-toggle { display: inline-flex; gap: 6px; }
+    .tf-toggle { display: inline-flex; gap: 5px; }
     .tf-toggle button {
-      min-width: 52px;
-      min-height: 40px;
+      min-width: 48px;
+      min-height: 38px;
       border-radius: var(--r-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
       font-weight: 700;
+      font-size: 0.82rem;
       cursor: pointer;
     }
     .tf-toggle button[aria-pressed="true"] {
@@ -134,67 +116,58 @@
       border-color: var(--primary);
     }
     .core-point-box {
-      padding: var(--sp-3) var(--sp-4);
+      padding: 10px 14px;
       border-radius: var(--r-md);
-      border-left: 4px solid var(--ok);
+      border-left: 3.5px solid var(--ok);
       background: var(--ok-soft);
+      font-size: 0.92rem;
     }
     .study-card {
       content-visibility: auto;
-      contain-intrinsic-size: auto 260px;
+      contain-intrinsic-size: auto 240px;
     }
     .study-card.is-jump-highlight {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px var(--primary-soft);
     }
-    .study-tools-row {
+    .q-meta-line {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      padding-top: var(--sp-2);
-    }
-    .toggle-pill {
-      display: inline-flex;
-      align-items: center;
+      justify-content: space-between;
       gap: 6px;
-      min-height: 44px;
-      padding: 0 var(--sp-3);
-      border-radius: var(--r-md);
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-weight: 600;
-      font-size: 0.875rem;
-      cursor: pointer;
+      font-size: 0.78rem;
+      color: var(--text-muted);
     }
-    .toggle-pill[aria-checked="true"],
-    .toggle-pill[aria-pressed="true"] {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: var(--primary);
+    .q-num-pill {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
     }
     .toc-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
-      gap: 6px;
-      max-height: 240px;
+      grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+      gap: 5px;
+      max-height: 210px;
       overflow-y: auto;
-      padding-top: var(--sp-2);
+      padding-top: 6px;
     }
     .toc-btn {
       position: relative;
-      min-height: 40px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
       color: var(--text);
       font-family: var(--font-mono);
       font-weight: 700;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       cursor: pointer;
     }
-    .toc-btn:hover { background: var(--surface-hover); }
+    .toc-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
     .toc-btn.is-current {
       outline: 2px solid var(--primary);
       outline-offset: 1px;
@@ -215,187 +188,170 @@
       position: absolute;
       top: 3px;
       right: 3px;
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: var(--warn);
     }
-    .jump-form {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .kbd-hint {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
     }
-    .jump-form input {
-      width: 84px;
-      min-height: 44px;
-      padding: 0 10px;
-      text-align: center;
+    @media (min-width: 900px) {
+      .kbd-hint { display: inline; }
     }
     .mobile-study-bar {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      left: 12px;
+      right: 82px;
+      bottom: 16px;
       z-index: 45;
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 8px;
-      padding: 10px 84px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
-      background: var(--surface);
-      border-top: 1px solid var(--border-strong);
+      gap: 6px;
+      padding: 6px;
+      border-radius: 14px;
+      background: color-mix(in oklch, var(--surface) 92%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-md);
+    }
+    .mobile-study-bar .btn {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 0.8rem;
+      border-radius: 9px;
     }
     @media (min-width: 768px) {
       .mobile-study-bar { display: none !important; }
     }
-    @media (max-width: 767px) {
-      body.has-mobile-bar { padding-bottom: 84px; }
-    }
   </style>
 </head>
 <body class="has-gear-dial">
-  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Ôn Tập</div>
+  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB 12</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
   <main id="main-content" class="container stack">
-    <div class="row-between">
-      <div class="pill-tabs" id="mode-tabs" data-active-idx="0" role="tablist" aria-label="Chế độ học" style="flex: 1; max-width: 440px;">
+    <!-- THANH CÔNG CỤ DUY NHẤT (OMNIBAR): MÔN + ĐỌC/LUYỆN + TÌM + ICON TOOLS + POPOVER MỤC LỤC -->
+    <header id="study-omnibar" class="omnibar" aria-label="Thanh công cụ ôn tập">
+      <label for="subject-select" class="sr-only">Môn học</label>
+      <select id="subject-select" class="omni-select"></select>
+
+      <div class="pill-tabs omni-tabs" id="mode-tabs" data-active-idx="0" role="tablist" aria-label="Chế độ">
         <span class="pill-thumb" aria-hidden="true"></span>
-        <button type="button" class="pill-tab-btn" role="tab" id="tab-read" data-mode="read" aria-selected="true">
-          Đọc Đề Cương
+        <button type="button" class="pill-tab-btn" role="tab" id="tab-read" data-mode="read" aria-selected="true">Đọc</button>
+        <button type="button" class="pill-tab-btn" role="tab" id="tab-practice" data-mode="practice" aria-selected="false">Luyện</button>
+      </div>
+
+      <div class="omni-search-wrap">
+        <span class="omni-search-icon" id="study-search-icon"></span>
+        <label for="search-input" class="sr-only">Tìm từ khóa hoặc #số câu</label>
+        <input id="search-input" class="omni-search" type="search" placeholder="Tìm / #câu...">
+      </div>
+
+      <div class="omni-tools">
+        <button type="button" id="cram-toggle" class="omni-chip is-warn" role="switch" aria-checked="false" title="Chế độ 15 phút: ẩn chi tiết phụ, chỉ giữ đáp án & ý cốt lõi">
+          <span id="cram-icon"></span><span>15p</span>
         </button>
-        <button type="button" class="pill-tab-btn" role="tab" id="tab-practice" data-mode="practice" aria-selected="false">
-          Luyện Câu &amp; Sổ Nợ
+
+        <div id="practice-controls" class="omni-tools" hidden>
+          <button type="button" id="restart-practice-btn" class="omni-chip is-icon" title="Làm lại từ đầu" aria-label="Làm lại từ đầu"></button>
+          <button type="button" id="shuffle-q-btn" class="omni-chip is-icon" role="switch" aria-checked="false" title="Đảo câu hỏi" aria-label="Đảo câu hỏi"></button>
+          <button type="button" id="shuffle-opt-btn" class="omni-chip is-icon" role="switch" aria-checked="false" title="Đảo đáp án" aria-label="Đảo đáp án"></button>
+          <button type="button" id="retry-wrong-btn" class="omni-chip" aria-pressed="false" disabled title="Làm lại câu sai trong phiên">
+            <span>✕</span><span class="mono" id="session-wrong-count">0</span>
+          </button>
+          <button type="button" id="debt-only-toggle" class="omni-chip" aria-pressed="false" title="Chỉ luyện Sổ nợ câu sai">
+            <span id="debt-icon"></span><span class="mono" id="debt-count-label">0</span>
+          </button>
+        </div>
+
+        <button type="button" id="toc-toggle-btn" class="omni-chip" aria-expanded="false" aria-controls="study-drawer-popover" title="Bộ lọc chương, phần & Mục lục câu hỏi [M]">
+          <span id="toc-icon"></span><span class="mono" id="toc-total-label">0</span>
         </button>
-      </div>
-      <button type="button" id="open-sync-btn" class="btn" style="min-height: 40px; padding: 0 12px; font-size: 0.85rem;">
-        Đồng bộ 6 ký tự
-      </button>
-    </div>
 
-    <!-- Bộ lọc & Mục lục tinh gọn trên 1 thẻ duy nhất -->
-    <section class="card stack-sm" aria-label="Bộ lọc và mục lục đề cương">
-      <div class="filter-bar">
-        <div class="stack-xs">
-          <label for="subject-select" style="font-size: 0.8rem; font-weight: 600;">Môn học</label>
-          <select id="subject-select" class="select"></select>
-        </div>
-        <div class="stack-xs">
-          <label for="search-input" style="font-size: 0.8rem; font-weight: 600;">Tìm nhanh hoặc nhảy câu (#18)</label>
-          <input id="search-input" class="input" type="search" placeholder="VD: #18, dan so, do thi hoa...">
-        </div>
+        <button type="button" id="open-sync-btn" class="omni-chip is-icon" title="Đồng bộ tiến độ 6 ký tự" aria-label="Đồng bộ 6 ký tự"></button>
       </div>
 
-      <div class="row-between" style="padding-top: 2px;">
-        <div class="study-tools-row" style="padding-top: 0;">
-          <button type="button" id="cram-toggle" class="cram-switch" role="switch" aria-checked="false">
-            <span id="cram-icon"></span>
-            <span>15 phút trước giờ G</span>
-          </button>
-          <div id="practice-controls" class="study-tools-row" style="padding-top: 0;" hidden>
-            <button type="button" id="restart-practice-btn" class="btn">Làm lại</button>
-            <button type="button" id="shuffle-q-btn" class="toggle-pill" role="switch" aria-checked="false">Đảo câu</button>
-            <button type="button" id="shuffle-opt-btn" class="toggle-pill" role="switch" aria-checked="false">Đảo đáp án</button>
-            <button type="button" id="retry-wrong-btn" class="toggle-pill" aria-pressed="false" disabled>
-              Câu sai (<span id="session-wrong-count">0</span>)
-            </button>
-            <button type="button" id="debt-only-toggle" class="btn" aria-pressed="false">
-              Sổ nợ (<span id="debt-count-label">0</span>)
-            </button>
+      <!-- NGĂN LỌC & MỤC LỤC BUNG GỌN NGAY DƯỚI THANH -->
+      <div id="study-drawer-popover" class="omni-popover stack-sm" hidden>
+        <div class="drawer-filters">
+          <div>
+            <label for="chapter-select" class="sr-only">Chương</label>
+            <select id="chapter-select" class="select"><option value="">Tất cả chương</option></select>
           </div>
-        </div>
-        <div class="row" style="gap: 8px;">
-          <span id="session-stats-badge" class="badge" hidden>Đúng 0 · Sai 0</span>
-          <span id="result-meta" class="text-muted" style="font-size: 0.85rem;">Đang tải...</span>
-        </div>
-      </div>
-
-      <details class="study-more-filters" style="border-top: 1px solid var(--border); padding-top: 4px;">
-        <summary>
-          <span>Bộ lọc nâng cao &amp; Mục lục câu hỏi ▾</span>
-          <span class="text-muted mono" style="font-size: 0.8rem;" id="toc-total-label">0</span>
-        </summary>
-        <div class="stack-sm">
-          <div class="filter-bar filter-bar-more">
-            <div class="stack-xs">
-              <label for="chapter-select" style="font-size: 0.8rem; font-weight: 600;">Chương / Chủ đề</label>
-              <select id="chapter-select" class="select"><option value="">Tất cả chương</option></select>
-            </div>
-            <div class="stack-xs">
-              <label for="type-select" style="font-size: 0.8rem; font-weight: 600;">Dạng câu THPT</label>
-              <select id="type-select" class="select">
-                <option value="">Tất cả 3 phần</option>
-                <option value="part1_mcq">Phần I · Trắc nghiệm</option>
-                <option value="part2_tf4">Phần II · Đúng/Sai 4 ý</option>
-                <option value="part3_short">Phần III · Trả lời ngắn</option>
-              </select>
-            </div>
-            <div class="stack-xs">
-              <label for="jump-num-input" style="font-size: 0.8rem; font-weight: 600;">Nhảy tới câu</label>
-              <form id="jump-form" class="jump-form">
-                <input id="jump-num-input" class="input mono" type="number" min="1" placeholder="#">
-                <button type="submit" class="btn">Đi</button>
-              </form>
-            </div>
+          <div>
+            <label for="type-select" class="sr-only">Phần thi</label>
+            <select id="type-select" class="select">
+              <option value="">Tất cả phần</option>
+              <option value="part1_mcq">Phần I · MCQ</option>
+              <option value="part2_tf4">Phần II · Đ/S</option>
+              <option value="part3_short">Phần III · Ngắn</option>
+            </select>
           </div>
-          <button type="button" id="toc-toggle-btn" class="btn" aria-expanded="false" aria-controls="toc-grid" style="align-self: flex-start;">
-            Mở lưới Mục lục câu hỏi
-          </button>
-          <div id="toc-grid" class="toc-grid" hidden></div>
+          <form id="jump-form" class="jump-form">
+            <label for="jump-num-input" class="sr-only">Số câu</label>
+            <input id="jump-num-input" class="input mono" type="number" min="1" placeholder="#Câu">
+            <button type="submit" class="omni-chip">Đi</button>
+          </form>
         </div>
-      </details>
-    </section>
+        <div class="row-between" style="font-size: 0.78rem;">
+          <div class="row" style="gap: 8px;">
+            <span id="result-meta" class="text-muted mono">0 câu</span>
+            <span id="session-stats-badge" class="badge" hidden>✓ 0 · ✕ 0</span>
+          </div>
+          <span class="kbd-hint">Phím: / tìm · M mục lục · 1-4 chọn · ←/→ chuyển</span>
+        </div>
+        <div id="toc-grid" class="toc-grid"></div>
+      </div>
+    </header>
 
     <div id="study-alert" role="status" aria-live="polite" hidden></div>
 
     <!-- KHU VỰC 1: ĐỌC ĐỀ CƯƠNG -->
-    <section id="read-view" class="stack" aria-label="Danh sách đề cương"></section>
+    <section id="read-view" class="stack-sm" aria-label="Danh sách đề cương"></section>
 
     <!-- KHU VỰC 2: LUYỆN CÂU & DỌN SỔ NỢ -->
-    <section id="practice-view" class="stack" aria-label="Luyện câu tương tác" hidden></section>
+    <section id="practice-view" class="stack-sm" aria-label="Luyện câu tương tác" hidden></section>
 
     <nav id="pagination-bar" class="row-between" aria-label="Phân trang" hidden>
-      <button type="button" id="prev-page-btn" class="btn">← Trang trước</button>
-      <span id="page-indicator" class="mono text-muted"></span>
-      <button type="button" id="next-page-btn" class="btn">Trang sau →</button>
+      <button type="button" id="prev-page-btn" class="omni-chip">← Trước</button>
+      <span id="page-indicator" class="mono text-muted" style="font-size: 0.82rem;"></span>
+      <button type="button" id="next-page-btn" class="omni-chip">Sau →</button>
     </nav>
   </main>
 
-  <!-- THANH THAO TÁC 1 TAY CẠNH DƯỚI CHO ĐIỆN THOẠI (Luyện câu) -->
-  <nav id="mobile-study-bar" class="mobile-study-bar" aria-label="Thao tác nhanh trên điện thoại" hidden>
-    <button type="button" id="mob-prev-btn" class="btn">← Trước</button>
+  <!-- THANH 1 TAY GỌN TRÊN ĐIỆN THOẠI (KHÔNG ĐÈ NÚM XOAY BÊN PHẢI) -->
+  <nav id="mobile-study-bar" class="mobile-study-bar" aria-label="Thao tác nhanh" hidden>
+    <button type="button" id="mob-prev-btn" class="btn">←</button>
     <button type="button" id="mob-main-btn" class="btn btn-primary">Kiểm tra</button>
-    <button type="button" id="mob-toc-btn" class="btn">Mục lục</button>
+    <button type="button" id="mob-toc-btn" class="btn">#</button>
   </nav>
 
-  <!-- MODAL ĐỒNG BỘ 6 KÝ TỰ GIỮA MÁY TÍNH VÀ ĐIỆN THOẠI -->
+  <!-- MODAL ĐỒNG BỘ 6 KÝ TỰ -->
   <dialog id="sync-dialog" class="hub-dialog" aria-labelledby="sync-dialog-title">
-    <div class="stack" style="padding: var(--sp-5);">
+    <div class="stack" style="padding: var(--sp-4);">
       <div class="row-between">
-        <h2 id="sync-dialog-title">Đồng bộ tiến độ (Mã 6 ký tự)</h2>
-        <button type="button" id="sync-close-btn" class="btn btn-ghost" aria-label="Đóng">Đóng</button>
+        <h2 id="sync-dialog-title">Đồng bộ mã 6 ký tự</h2>
+        <button type="button" id="sync-close-btn" class="omni-chip" aria-label="Đóng">Đóng</button>
       </div>
-      <p class="text-muted" style="font-size: 0.9rem;">
-        Chuyển Sổ nợ câu sai giữa máy tính và điện thoại mà không cần tài khoản.
-      </p>
-
-      <div class="card stack-sm" style="background: var(--surface-alt);">
-        <h3>1. Lấy mã từ thiết bị này</h3>
-        <button type="button" id="gen-sync-code-btn" class="btn btn-primary">Sinh mã đồng bộ 6 ký tự</button>
-        <div id="generated-code-box" hidden style="text-align: center; padding-top: 6px;">
-          <p class="mono" id="generated-code-text" style="font-size: 1.75rem; font-weight: 700; letter-spacing: 0.25em;"></p>
-          <p id="generated-code-exp" class="text-muted" style="font-size: 0.8rem;"></p>
+      <div class="card stack-sm" style="background: var(--surface-alt); padding: var(--sp-3);">
+        <button type="button" id="gen-sync-code-btn" class="btn btn-primary">Lấy mã thiết bị này</button>
+        <div id="generated-code-box" hidden style="text-align: center; padding-top: 4px;">
+          <p class="mono" id="generated-code-text" style="font-size: 1.6rem; font-weight: 700; letter-spacing: 0.24em;"></p>
+          <p id="generated-code-exp" class="text-muted" style="font-size: 0.78rem;"></p>
         </div>
       </div>
-
-      <form id="claim-sync-form" class="card stack-sm" style="background: var(--surface-alt);">
-        <h3>2. Nhập mã từ thiết bị khác</h3>
-        <div class="row">
-          <label class="sr-only" for="claim-code-input">Mã đồng bộ 6 ký tự</label>
-          <input id="claim-code-input" class="input mono" maxlength="6" placeholder="VD: K9M2PX" style="flex: 1; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700;">
-          <button type="submit" class="btn btn-ok">Nhận dữ liệu</button>
+      <form id="claim-sync-form" class="card stack-sm" style="background: var(--surface-alt); padding: var(--sp-3);">
+        <div class="row" style="gap: 6px;">
+          <label class="sr-only" for="claim-code-input">Nhập mã 6 ký tự</label>
+          <input id="claim-code-input" class="input mono" maxlength="6" placeholder="MÃ 6 SỐ" style="flex: 1; min-height: 38px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700;">
+          <button type="submit" class="btn btn-ok" style="min-height: 38px;">Nhận</button>
         </div>
-        <p id="claim-status-msg" style="font-size: 0.875rem;" role="status" hidden></p>
+        <p id="claim-status-msg" style="font-size: 0.82rem;" role="status" hidden></p>
       </form>
     </div>
   </dialog>

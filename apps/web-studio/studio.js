@@ -24,7 +24,7 @@ export async function mountView({ gearDial } = {}) {
   const submitBtn = document.getElementById("lock-submit-btn");
   const workspaceHost = document.getElementById("studio-workspace");
   const lockBadge = document.getElementById("lock-badge");
-  if (lockBadge) lockBadge.innerHTML = `${ICONS.lock}<span>Studio Owner 2FA</span>`;
+  if (lockBadge) lockBadge.innerHTML = `${ICONS.lock}<span>2FA</span>`;
 
   function syncOtpHidden() {
     if (!totpInput) return;
@@ -169,7 +169,7 @@ export async function mountView({ gearDial } = {}) {
       otpBoxes[0]?.focus();
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = "Xác thực 2 lớp & Mở khóa";
+      submitBtn.textContent = "Mở khóa";
     }
   });
 

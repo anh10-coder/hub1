@@ -1,6 +1,8 @@
 /**
- * HUB v2 Web Portal view: Single-Shell Router compatible, single-roundtrip /api/bootstrap
- * with IndexedDB SWR (< 30ms warm load), speculative prefetching, and Radial Gear Dial.
+ * HUB v2 Web Portal — Study-First Workbench:
+ * - Instant outline search/jump from top omnibar, 1-tap resume banner,
+ *   high-density Kokuyo subject cards (direct Đọc / Luyện / Nợ actions),
+ *   and unobtrusive secondary 6-char exam room capsule.
  */
 
 import {
@@ -15,8 +17,8 @@ import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js";
 import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js";
 import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
 
-const CARD_HUES = [270, 30, 160, 220];
-const RING_CIRC = 113.1;
+const CARD_HUES = [252, 162, 34, 215];
+const LAST_SUBJECT_KEY = "hub_v2_last_subject";
 
 export async function mountView({ gearDial, navigate = navigateTo } = {}) {
   let disposed = false;
@@ -28,27 +30,38 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
   gearDial?.setLocked?.(false);
 
   const subjectsContainer = document.getElementById("subjects-container");
+  const resumeStrip = document.getElementById("resume-strip");
   const portalAlert = document.getElementById("portal-alert");
   const statStreakEl = document.getElementById("stat-streak");
   const statPracticedEl = document.getElementById("stat-practiced");
   const statDebtEl = document.getElementById("stat-debt");
-  const debtDescEl = document.getElementById("debt-desc");
   const clearDebtCtaEl = document.getElementById("clear-debt-cta");
 
   const setIcon = (id, svg) => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = svg;
   };
+  setIcon("portal-search-icon", ICONS.search);
   setIcon("stat-flame-icon", ICONS.flame);
   setIcon("stat-target-icon", ICONS.target);
-  setIcon("stat-alert-icon", ICONS.alert);
-  setIcon("join-exam-icon", ICONS.exam);
+  setIcon("stat-alert-icon", ICONS.flag);
+  setIcon("join-exam-icon", ICONS.arrowRight);
 
   function showAlert(message, tone = "warn") {
     if (!portalAlert) return;
-    portalAlert.hidden = false;
+    portalAlert.hidden = !message;
     portalAlert.className = `callout callout-${tone}`;
-    portalAlert.textContent = message;
+    portalAlert.textContent = message || "";
+  }
+
+  function resolvePrimarySubject(visible) {
+    if (!visible.length) return null;
+    try {
+      const saved = localStorage.getItem(LAST_SUBJECT_KEY);
+      const hit = visible.find((s) => s.slug === saved);
+      if (hit) return hit;
+    } catch {}
+    return visible[0];
   }
 
   function renderSubjects() {
@@ -64,27 +77,49 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     animateCountUp(statPracticedEl, practicedTotal);
     animateCountUp(statDebtEl, totalDebt);
 
-    if (totalDebt > 0) {
-      debtDescEl.textContent = `Bạn còn ${totalDebt} câu cần dọn — đúng 2 lần liên tiếp để xóa nợ.`;
-      clearDebtCtaEl.textContent = "Dọn nợ ngay";
-      clearDebtCtaEl.href = "../web-study/index.html?mode=practice&debt=1";
-    } else {
-      debtDescEl.textContent = "Sạch nợ! Giữ vững phong độ nhé.";
-      clearDebtCtaEl.textContent = "Luyện thêm";
-      clearDebtCtaEl.href = "../web-study/index.html";
+    if (clearDebtCtaEl) {
+      clearDebtCtaEl.href = totalDebt > 0
+        ? "../web-study/index.html?mode=practice&debt=1"
+        : "../web-study/index.html?mode=practice";
+      clearDebtCtaEl.style.borderColor = totalDebt > 0 ? "var(--warn-border)" : "";
+      clearDebtCtaEl.style.background = totalDebt > 0 ? "var(--warn-soft)" : "";
+      clearDebtCtaEl.style.color = totalDebt > 0 ? "var(--warn)" : "";
     }
 
     const visible = allSubjects.filter((s) => s.has_content);
     subjectsContainer.setAttribute("aria-busy", "false");
 
     if (visible.length === 0) {
+      if (resumeStrip) resumeStrip.hidden = true;
       subjectsContainer.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1;">
-          <p style="font-weight: 600; color: var(--text);">Chưa có môn học nào được xuất bản trong ngân hàng đề.</p>
-          <p style="margin-top: 6px;">Hãy mở Thanh Bánh Răng → Studio để nạp đề cương mới.</p>
+        <div class="card empty-state" style="grid-column: 1 / -1;">
+          <p style="font-weight: 700; color: var(--text);">Chưa có đề cương nào trong kho.</p>
+          <p style="margin-top: 4px; font-size: 0.85rem;">Mở núm xoay → Studio để nạp đề.</p>
         </div>
       `;
       return;
+    }
+
+    const primary = resolvePrimarySubject(visible);
+    if (resumeStrip && primary) {
+      const pTotal = Number(primary.question_count) || 0;
+      const pDone = Math.min(pTotal, practicedBySubject[primary.slug] || 0);
+      const pDebt = debtBySubject.get(primary.slug) || 0;
+      resumeStrip.hidden = false;
+      resumeStrip.innerHTML = `
+        <div class="resume-meta">
+          <span class="resume-mark">${ICONS.book}</span>
+          <div class="stack-xs" style="min-width:0;">
+            <strong style="font-family:var(--font-ui);font-size:0.96rem;">${escapeHtml(primary.name)}</strong>
+            <span class="text-muted mono" style="font-size:0.78rem;">${pDone}/${pTotal} câu${pDebt > 0 ? ` · ${pDebt} nợ` : ""}</span>
+          </div>
+        </div>
+        <div class="row" style="gap:6px;">
+          <a class="card-act-btn is-primary" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=read">${ICONS.book}<span>Đọc tiếp</span></a>
+          <a class="card-act-btn" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=practice">Luyện</a>
+          ${pDebt > 0 ? `<a class="card-act-btn is-debt" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=practice&debt=1">Nợ ${pDebt}</a>` : ""}
+        </div>
+      `;
     }
 
     subjectsContainer.innerHTML = visible
@@ -92,49 +127,32 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
         const hue = CARD_HUES[idx % CARD_HUES.length];
         const totalQ = Number(subj.question_count) || 0;
         const practiced = Math.min(totalQ, practicedBySubject[subj.slug] || 0);
-        const pct = totalQ > 0 ? Math.min(1, practiced / totalQ) : 0;
-        const pctLabel = Math.round(pct * 100);
-        const offset = (RING_CIRC * (1 - pct)).toFixed(2);
+        const pct = totalQ > 0 ? Math.round(Math.min(1, practiced / totalQ) * 100) : 0;
         const debt = debtBySubject.get(subj.slug) || 0;
-        const debtBadge = debt > 0
-          ? `<span class="badge badge-warn">${debt} câu nợ</span>`
-          : `<span class="badge badge-ok">${ICONS.check} Sạch nợ</span>`;
+        const slugEnc = encodeURIComponent(subj.slug);
         return `
-          <a class="subject-card lift" style="--hue: ${hue}" href="../web-study/index.html?subject=${encodeURIComponent(subj.slug)}">
-            <div class="stack-sm">
-              <div class="row-between" style="flex-wrap: nowrap; align-items: flex-start;">
-                <div class="stack-xs">
-                  <h3>${escapeHtml(subj.name)}</h3>
-                  <p class="text-muted" style="font-size: 0.84rem;">${escapeHtml(subj.subtitle || "Đề cương THPT 2025+")}</p>
-                </div>
-                <div class="ring-wrap">
-                  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-                    <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-alt)" stroke-width="5" />
-                    <circle cx="22" cy="22" r="18" fill="none" stroke="oklch(0.62 var(--stripe-c) var(--hue))" stroke-width="5" stroke-linecap="round" stroke-dasharray="${RING_CIRC}" stroke-dashoffset="${offset}" style="transform: rotate(-90deg); transform-origin: 50% 50%;" />
-                  </svg>
-                  <span class="ring-pct mono">${pctLabel}%</span>
-                  <span class="sr-only">Đã luyện ${pctLabel}%</span>
-                </div>
+          <article class="subject-card content-emerge" style="--hue: ${hue}" data-subject-card="${escapeHtml(subj.slug)}">
+            <div class="stack-xs">
+              <div class="row-between" style="flex-wrap:nowrap;gap:8px;">
+                <a class="subject-title-link" href="../web-study/index.html?subject=${slugEnc}&mode=read">${escapeHtml(subj.name)}</a>
+                <span class="mono text-muted" style="font-size:0.76rem;font-weight:700;">${practiced}/${totalQ} · ${pct}%</span>
               </div>
+              <div class="prog-track" aria-hidden="true"><div class="prog-fill" style="width:${pct}%"></div></div>
             </div>
-            <div class="row-between" style="padding-top: 4px;">
-              <div class="row" style="gap: 6px;">
-                <span class="badge badge-primary mono">${practiced}/${totalQ} câu</span>
-                ${debtBadge}
-              </div>
-              <span style="font-size: 0.85rem; font-weight: 700; color: var(--primary);">Ôn ngay →</span>
+            <div class="card-actions">
+              <a class="card-act-btn is-primary" href="../web-study/index.html?subject=${slugEnc}&mode=read">${ICONS.book}<span>Đọc</span></a>
+              <a class="card-act-btn" href="../web-study/index.html?subject=${slugEnc}&mode=practice">Luyện</a>
+              ${debt > 0 ? `<a class="card-act-btn is-debt mono" href="../web-study/index.html?subject=${slugEnc}&mode=practice&debt=1" title="Dọn câu nợ">Nợ ${debt}</a>` : ""}
             </div>
-          </a>
+          </article>
         `;
       })
       .join("");
 
     const cards = subjectsContainer.querySelectorAll(".subject-card");
     cards.forEach((card) => {
-      card.classList.add("content-emerge");
       card.addEventListener("pointerdown", () => {
         animateSpringTap(card);
-        // 3A: Mark only the clicked card for smooth View Transition morph into study header
         document.querySelectorAll("[data-vt-morph]").forEach((el) => {
           el.style.viewTransitionName = "";
           el.removeAttribute("data-vt-morph");
@@ -145,37 +163,44 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     });
     animateStagger(cards, 0.04);
 
-    // Speculatively prefetch top active subject bank during idle time
-    const firstSlug = visible[0]?.slug;
-    if (firstSlug) {
-      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 180));
-      idle(() => { if (!disposed) prefetchSubjectBank(firstSlug); });
+    if (primary?.slug) {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 160));
+      idle(() => { if (!disposed) prefetchSubjectBank(primary.slug); });
     }
   }
 
+  // Instant search/jump directly from Portal omnibar into Study
+  const searchForm = document.getElementById("portal-search-form");
+  const searchInput = document.getElementById("portal-search-input");
+  searchForm?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const q = (searchInput?.value || "").trim();
+    const visible = allSubjects.filter((s) => s.has_content);
+    const primary = resolvePrimarySubject(visible);
+    const params = new URLSearchParams();
+    if (primary?.slug) params.set("subject", primary.slug);
+    if (q) params.set("q", q);
+    navigate(`../web-study/index.html${params.toString() ? `?${params}` : ""}`);
+  });
+
+  // Compact secondary exam code capsule
   const codeInput = document.getElementById("room-code-input");
-  const codeErr = document.getElementById("room-code-error");
-  if (codeInput && codeErr) {
-    codeInput.addEventListener("focus", () => animateSpringTap(codeInput));
+  if (codeInput) {
     codeInput.addEventListener("input", () => {
       codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-      codeErr.hidden = true;
+      codeInput.classList.remove("is-invalid");
     });
-
     document.getElementById("join-room-form")?.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const code = codeInput.value.trim().toUpperCase();
       if (code.length !== 6) {
-        codeErr.hidden = false;
-        codeErr.textContent = "Vui lòng nhập đủ 6 ký tự mã phòng thi (chữ in hoa và số).";
+        codeInput.classList.add("is-invalid");
         codeInput.focus();
         return;
       }
       navigate(`../web-exam/index.html?code=${encodeURIComponent(code)}`);
     });
   }
-
-  animateStagger([...document.querySelectorAll(".hero > *")], 0.05);
 
   const applyBootstrap = (boot) => {
     if (disposed || !boot) return;
@@ -192,7 +217,7 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     applyBootstrap(data);
   } catch (err) {
     allSubjects = [];
-    showAlert(`Không thể kết nối máy chủ API (${err.message}).`);
+    showAlert(`Không kết nối được API (${err.message}).`);
     renderSubjects();
   }
 

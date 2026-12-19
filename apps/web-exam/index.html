@@ -154,13 +154,13 @@
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
   <main id="main-content" class="container stack">
-    <div id="exam-live-strip" class="row-between card" style="padding: var(--sp-3) var(--sp-4);" hidden>
+    <div id="exam-live-strip" class="omnibar row-between" hidden>
       <div class="row" style="gap: 8px;">
-        <span class="brand-badge">PHÒNG THI</span>
-        <strong id="header-room-title">HUB v2</strong>
+        <span class="brand-badge">THI</span>
+        <strong id="header-room-title" style="font-size:0.9rem;">HUB 12</strong>
       </div>
-      <div class="row" style="gap: 8px;">
-        <span id="live-tab-badge" class="badge badge-warn" hidden>Rời tab: 0</span>
+      <div class="row" style="gap: 6px;">
+        <span id="live-tab-badge" class="badge badge-warn" hidden>Tab: 0</span>
         <span id="live-timer" class="timer-pill" role="timer" aria-live="off" hidden>--:--</span>
       </div>
     </div>
@@ -169,20 +169,19 @@
     <div id="exam-error" class="callout callout-danger" role="alert" hidden></div>
 
     <!-- GIAI ĐOẠN 1: SẢNH VÀO PHÒNG THI -->
-    <section id="lobby-view" class="card stack" style="max-width: 520px; margin-inline: auto; width: 100%;">
-      <h1>Vào phòng thi trực tuyến</h1>
-      <p class="text-muted">Nhập mã phòng 6 ký tự và Họ tên thật. Không cần tạo tài khoản.</p>
-      <form id="lobby-form" class="stack" novalidate>
-        <div class="stack-sm">
-          <label for="lobby-code" style="font-weight: 600;">Mã phòng (6 ký tự)</label>
-          <input id="lobby-code" class="input mono" maxlength="6" autocomplete="off" placeholder="VD: A7K9P2" style="text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700;" required>
+    <section id="lobby-view" class="card stack-sm" style="max-width: 420px; margin: var(--sp-6) auto 0; width: 100%;">
+      <h1 style="font-size:1.15rem;">Phòng thi</h1>
+      <form id="lobby-form" class="stack-sm" novalidate>
+        <div class="stack-xs">
+          <label for="lobby-code" style="font-size:0.8rem;font-weight:700;">Mã phòng</label>
+          <input id="lobby-code" class="input mono" maxlength="6" autocomplete="off" placeholder="A7K9P2" style="text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700;" required>
         </div>
-        <div class="stack-sm">
-          <label for="lobby-name" style="font-weight: 600;">Họ và tên thí sinh</label>
-          <input id="lobby-name" class="input" maxlength="80" autocomplete="name" placeholder="VD: Nguyễn Minh Khôi" required>
+        <div class="stack-xs">
+          <label for="lobby-name" style="font-size:0.8rem;font-weight:700;">Họ tên</label>
+          <input id="lobby-name" class="input" maxlength="80" autocomplete="name" placeholder="Nguyễn Minh Khôi" required>
         </div>
-        <button type="submit" id="lobby-submit-btn" class="btn btn-primary" style="width: 100%;">
-          Bắt đầu làm bài
+        <button type="submit" id="lobby-submit-btn" class="btn btn-primary" style="width: 100%; margin-top: 4px;">
+          Vào thi
         </button>
       </form>
     </section>

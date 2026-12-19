@@ -76,6 +76,8 @@ function refreshDomRefs() {
     tocToggleBtn: document.getElementById("toc-toggle-btn"),
     tocTotalLabel: document.getElementById("toc-total-label"),
     tocGrid: document.getElementById("toc-grid"),
+    drawerPopover: document.getElementById("study-drawer-popover"),
+    omnibar: document.getElementById("study-omnibar"),
     jumpForm: document.getElementById("jump-form"),
     jumpNumInput: document.getElementById("jump-num-input"),
     mobileBar: document.getElementById("mobile-study-bar"),
@@ -95,9 +97,9 @@ function refreshDomRefs() {
 }
 
 const TYPE_LABEL = {
-  part1_mcq: "Phần I · Trắc nghiệm",
-  part2_tf4: "Phần II · Đúng/Sai",
-  part3_short: "Phần III · Trả lời ngắn",
+  part1_mcq: "Phần I",
+  part2_tf4: "Phần II · Đ/S",
+  part3_short: "Phần III · Ngắn",
 };
 const TF4_TIERS = { 0: 0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0 };
 
@@ -189,9 +191,9 @@ function getSessionStats() {
 function renderToc() {
   const isRead = state.mode === "read";
   const count = isRead ? state.total : state.practiceDeck.length;
-  el.tocTotalLabel.textContent = `${count} câu`;
+  el.tocTotalLabel.textContent = String(count);
   el.jumpNumInput.max = String(Math.max(1, count));
-  el.tocGrid.hidden = !state.tocOpen;
+  if (el.drawerPopover) el.drawerPopover.hidden = !state.tocOpen;
   el.tocToggleBtn.setAttribute("aria-expanded", String(state.tocOpen));
   if (!state.tocOpen) return;
 
@@ -235,7 +237,7 @@ function updateStudySummaryUI() {
   el.shuffleOptBtn.setAttribute("aria-checked", String(state.shuffleOptions));
   el.debtToggle.setAttribute("aria-pressed", String(state.debtOnly));
   el.sessionStatsBadge.hidden = state.mode === "read" || (right === 0 && wrong === 0);
-  el.sessionStatsBadge.textContent = `Đúng ${right} · Sai ${wrong}`;
+  el.sessionStatsBadge.textContent = `✓ ${right} · ✕ ${wrong}`;
   renderToc();
 }
 
@@ -357,11 +359,10 @@ async function renderReadMode() {
       const isHighlighted = state.highlightedNum === globalNum;
       return `
         <article class="card stack-sm study-card ${isHighlighted ? "is-jump-highlight" : ""}" data-q-num="${globalNum}">
-          <div class="row-between">
-            <div class="row" style="gap: 8px;">
-              <span class="badge badge-primary">Câu ${globalNum}</span>
-              <span class="badge">${TYPE_LABEL[q.question_type] || q.question_type}</span>
-              <span class="badge">${escapeHtml(q.chapter_tag)}</span>
+          <div class="q-meta-line">
+            <div class="row" style="gap: 6px;">
+              <span class="q-num-pill">#${globalNum}</span>
+              <span>${TYPE_LABEL[q.question_type] || q.question_type} · ${escapeHtml(q.chapter_tag)}</span>
             </div>
             ${debtTag}
           </div>
@@ -784,6 +785,7 @@ function bindEvents() {
 
   el.subjectSelect.addEventListener("change", () => {
     state.subjectSlug = el.subjectSelect.value;
+    try { localStorage.setItem("hub_v2_last_subject", state.subjectSlug); } catch {}
     state.chapter = "";
     state.page = 1;
     state.sessionResults.clear();
@@ -853,7 +855,6 @@ function bindEvents() {
   el.mobTocBtn.addEventListener("click", () => {
     state.tocOpen = !state.tocOpen;
     renderToc();
-    if (state.tocOpen) el.tocToggleBtn.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   let touchStartX = 0;
@@ -923,11 +924,17 @@ function bindEvents() {
 
   el.tocGrid.addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-toc-num]");
-    if (btn) jumpToQuestionNumber(Number(btn.dataset.tocNum));
+    if (btn) {
+      state.tocOpen = false;
+      renderToc();
+      jumpToQuestionNumber(Number(btn.dataset.tocNum));
+    }
   });
 
   el.jumpForm.addEventListener("submit", (ev) => {
     ev.preventDefault();
+    state.tocOpen = false;
+    renderToc();
     jumpToQuestionNumber(el.jumpNumInput.value);
   });
 
@@ -994,26 +1001,27 @@ export async function mountView({ params = new URLSearchParams(window.location.s
   state.debtOnly = params.get("debt") === "1";
   state.chapter = "";
   state.questionType = "";
-  state.q = "";
+  state.q = params.get("q") || "";
   state.page = 1;
   state.cramMode = false;
+  state.tocOpen = false;
   state.highlightedNum = null;
   state.pendingScrollNum = null;
+  if (el.searchInput) el.searchInput.value = state.q;
 
   const studyContextSlots = [
     {
       id: "study-quick",
-      label: "Ôn tập",
-      icon: ICONS.clock,
+      label: "Ôn nhanh",
+      icon: ICONS.bolt,
       render(panel) {
         panel.innerHTML = `
-          <span class="customizer-label">Điều khiển ôn tập nhanh</span>
-          <div class="gear-nav-grid">
-            <button type="button" class="btn" data-gear-mode="read">Đọc Đề Cương</button>
-            <button type="button" class="btn" data-gear-mode="practice">Luyện Câu</button>
+          <div class="gear-theme-strip">
+            <button type="button" data-gear-mode="read">Đọc</button>
+            <button type="button" data-gear-mode="practice">Luyện</button>
+            <button type="button" data-gear-cram>15p</button>
+            <button type="button" data-gear-debt>Nợ</button>
           </div>
-          <button type="button" class="btn" data-gear-cram style="width:100%;">15 phút trước giờ G</button>
-          <button type="button" class="btn btn-primary" data-gear-debt style="width:100%;">Mở Sổ nợ câu sai</button>
         `;
         panel.querySelectorAll("[data-gear-mode]").forEach((b) => {
           b.addEventListener("click", () => {
@@ -1043,17 +1051,16 @@ export async function mountView({ params = new URLSearchParams(window.location.s
       onFocus(panel) {
         if (!panel) return;
         const debtBtn = panel.querySelector("[data-gear-debt]");
-        if (debtBtn) debtBtn.textContent = `Mở Sổ nợ câu sai (${el.debtCount?.textContent || "0"})`;
+        if (debtBtn) debtBtn.textContent = `Nợ ${el.debtCount?.textContent || "0"}`;
       },
     },
     {
       id: "study-search",
-      label: "Tìm nhanh",
+      label: "Tìm",
       icon: ICONS.search,
       render(panel) {
         panel.innerHTML = `
-          <span class="customizer-label">Tìm từ khóa hoặc #số câu</span>
-          <input type="search" class="input" data-gear-search placeholder="VD: #18, do thi hoa..." />
+          <input type="search" class="omni-search" style="padding-left:10px;" data-gear-search placeholder="Từ khóa / #câu..." />
         `;
         const inp = panel.querySelector("[data-gear-search]");
         inp.addEventListener("input", () => {
@@ -1071,10 +1078,76 @@ export async function mountView({ params = new URLSearchParams(window.location.s
   gearDial?.setLocked?.(false);
   gearDial?.setContextSlots?.(studyContextSlots);
 
-  document.getElementById("cram-icon").innerHTML = ICONS.clock;
-  document.getElementById("open-sync-btn").innerHTML = `${ICONS.sync}<span>Đồng bộ 6 ký tự</span>`;
+  const setIcon = (id, svg) => {
+    const node = document.getElementById(id);
+    if (node) node.innerHTML = svg;
+  };
+  setIcon("study-search-icon", ICONS.search);
+  setIcon("cram-icon", ICONS.bolt);
+  setIcon("restart-practice-btn", ICONS.refresh);
+  setIcon("shuffle-q-btn", ICONS.shuffle);
+  setIcon("shuffle-opt-btn", ICONS.swap);
+  setIcon("debt-icon", ICONS.flag);
+  setIcon("toc-icon", ICONS.sliders);
+  setIcon("open-sync-btn", ICONS.sync);
 
   bindEvents();
+
+  // Close filter/TOC popover on outside click & handle fast study keyboard shortcuts
+  const onDocClick = (ev) => {
+    if (state.tocOpen && el.omnibar && !el.omnibar.contains(ev.target)) {
+      state.tocOpen = false;
+      renderToc();
+    }
+  };
+  const onKeyDown = (ev) => {
+    const tag = document.activeElement?.tagName || "";
+    const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(tag);
+    if ((ev.key === "/" || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k")) && !inField) {
+      ev.preventDefault();
+      el.searchInput?.focus();
+      el.searchInput?.select();
+      return;
+    }
+    if (ev.key === "Escape" && state.tocOpen) {
+      state.tocOpen = false;
+      renderToc();
+      return;
+    }
+    if (inField || el.syncDialog?.open) return;
+    if (ev.key.toLowerCase() === "m") {
+      ev.preventDefault();
+      state.tocOpen = !state.tocOpen;
+      renderToc();
+      return;
+    }
+    if (state.mode === "practice") {
+      const keyMap = { "1": 0, "2": 1, "3": 2, "4": 3, a: 0, b: 1, c: 2, d: 3 };
+      const pick = keyMap[ev.key.toLowerCase()];
+      if (pick !== undefined && !state.practiceFeedback) {
+        const btn = document.querySelector(`[data-pick-mcq="${pick}"]`);
+        if (btn) { ev.preventDefault(); btn.click(); return; }
+      }
+      if (ev.key === "ArrowRight" || (ev.key === " " && state.practiceFeedback)) {
+        const nextBtn = document.getElementById("practice-next-btn");
+        if (nextBtn) { ev.preventDefault(); nextBtn.click(); }
+        else if (ev.key === "ArrowRight") {
+          const pool = getPracticePool();
+          if (pool.length && state.practiceIndex < pool.length - 1) {
+            ev.preventDefault();
+            state.practiceIndex++;
+            resetPracticeInput();
+            renderPracticeMode(1);
+          }
+        }
+      } else if (ev.key === "ArrowLeft") {
+        const prevBtn = document.getElementById("practice-prev-btn");
+        if (prevBtn && !prevBtn.disabled) { ev.preventDefault(); prevBtn.click(); }
+      }
+    }
+  };
+  document.addEventListener("click", onDocClick);
+  document.addEventListener("keydown", onKeyDown);
 
   try {
     const bootPath = `/api/bootstrap?device_session_id=${encodeURIComponent(deviceId)}`;
@@ -1094,20 +1167,32 @@ export async function mountView({ params = new URLSearchParams(window.location.s
     if (!state.subjectSlug || !state.subjects.some((s) => s.slug === state.subjectSlug)) {
       state.subjectSlug = state.subjects[0].slug;
     }
+    try { localStorage.setItem("hub_v2_last_subject", state.subjectSlug); } catch {}
     el.subjectSelect.innerHTML = state.subjects
       .map(
         (s) =>
-          `<option value="${escapeHtml(s.slug)}" ${s.slug === state.subjectSlug ? "selected" : ""}>${escapeHtml(s.name)} (${s.question_count} câu)</option>`
+          `<option value="${escapeHtml(s.slug)}" ${s.slug === state.subjectSlug ? "selected" : ""}>${escapeHtml(s.name)} (${s.question_count})</option>`
       )
       .join("");
   } catch (err) {
     showAlert(`Không kết nối được API: ${err.message}`);
-    return () => {};
+    return () => {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }
 
   el.subjectSelect.style.viewTransitionName = "active-subject-morph";
+  const jumpOnMount = state.q.trim().match(/^(?:#|câu\s+)(\d+)$/i);
   await fetchQuestions();
+  if (jumpOnMount) {
+    state.q = "";
+    if (el.searchInput) el.searchInput.value = "";
+    await jumpToQuestionNumber(Number(jumpOnMount[1]));
+  }
   return () => {
+    document.removeEventListener("click", onDocClick);
+    document.removeEventListener("keydown", onKeyDown);
     if (state.themeBeforeCram) {
       applyTheme(state.themeBeforeCram, { persist: false });
       state.themeBeforeCram = null;

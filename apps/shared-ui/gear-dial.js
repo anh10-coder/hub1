@@ -1,9 +1,8 @@
 /**
- * Radial Hemisphere Gear Dial — Unified floating navigation & inline micro-control wheel.
- * - Imports ONLY from ./core.js so web-exam stays strictly isolated (no audio/animation lib).
- * - GPU-only 60fps Pointer Events drag + momentum + magnetic snap along a 180° hemisphere arc.
- * - Mobile (< 900px): thumb-anchored bottom-right closed -> bottom-center upper 180° hemisphere open.
- * - Desktop (>= 900px): top-center closed -> top-center lower 180° hemisphere open.
+ * Precision Rotary Gear Crown — Tactile Hardware-Inspired Radial Dock.
+ * - Imports ONLY from ./core.js so web-exam stays 100% isolated (0 external libs).
+ * - Machined CNC concentric dial plate + circular 44px icon pucks + center readout pill.
+ * - Critically-damped spring physics + Pointer Events drag + Web Audio pen-click detent.
  */
 
 import {
@@ -17,19 +16,22 @@ import {
 } from "./core.js";
 
 const NAV_LINKS = [
-  { id: "portal", label: "Portal", href: "../web-portal/index.html", icon: "home" },
-  { id: "study", label: "Luyện đề", href: "../web-study/index.html", icon: "book" },
+  { id: "portal", label: "Cổng", href: "../web-portal/index.html", icon: "home" },
+  { id: "study", label: "Ôn đề", href: "../web-study/index.html", icon: "book" },
   { id: "exam", label: "Phòng thi", href: "../web-exam/index.html", icon: "exam" },
   { id: "studio", label: "Studio", href: "../web-studio/index.html", icon: "studio" },
 ];
 
+const ROUTE_SHORT = { portal: "Cổng", study: "Ôn đề", exam: "Thi", studio: "Studio" };
 const SLOT_STEP_DEG = 38;
 const HAPTIC_KEY = "hub_v2_haptic_sound";
 
-// 2A: Lightweight SVG detent ring (single circle with dashed teeth)
-const GEAR_TEETH_SVG = `<svg class="gear-teeth-ring" data-gear-ring viewBox="0 0 200 200" fill="none" aria-hidden="true">
-  <circle cx="100" cy="100" r="94" stroke="currentColor" stroke-width="6" stroke-dasharray="3 9.25" stroke-linecap="butt"/>
-  <circle cx="100" cy="100" r="86" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+// Precision CNC Concentric Rotor SVG (60 fine ticks + 24 machined teeth + inner bezel)
+const CNC_ROTOR_SVG = `<svg class="gear-teeth-ring" data-gear-ring viewBox="0 0 240 240" fill="none" aria-hidden="true">
+  <circle cx="120" cy="120" r="114" stroke="currentColor" stroke-width="1" opacity="0.28"/>
+  <circle cx="120" cy="120" r="108" stroke="currentColor" stroke-width="5" stroke-dasharray="2 7.42" opacity="0.65"/>
+  <circle cx="120" cy="120" r="98" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1 5.41" opacity="0.4"/>
+  <circle cx="120" cy="120" r="76" stroke="currentColor" stroke-width="1" opacity="0.25"/>
 </svg>`;
 
 let hapticCtx = null;
@@ -53,24 +55,24 @@ function playPenClick(enabled, examLocked) {
     if (!hapticCtx) hapticCtx = new AC();
     if (hapticCtx.state === "suspended") hapticCtx.resume().catch(() => {});
     const now = hapticCtx.currentTime;
-    const len = Math.floor(hapticCtx.sampleRate * 0.016);
+    const len = Math.floor(hapticCtx.sampleRate * 0.014);
     const buf = hapticCtx.createBuffer(1, len, hapticCtx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.2));
     }
     const src = hapticCtx.createBufferSource();
     src.buffer = buf;
     const filter = hapticCtx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = 2600;
-    filter.Q.value = 2.4;
+    filter.frequency.value = 2800;
+    filter.Q.value = 2.6;
     const gain = hapticCtx.createGain();
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
     src.connect(filter).connect(gain).connect(hapticCtx.destination);
     src.start(now);
-    src.stop(now + 0.018);
+    src.stop(now + 0.016);
   } catch {}
 }
 
@@ -90,10 +92,12 @@ export function mountGearDial({
 
   const state = {
     open: false,
+    activeRoute: active,
     examLocked: Boolean(examLocked),
     contextSlots: [...(contextSlots || [])],
     dialPos: 0,
     velocity: 0,
+    springVel: 0,
     dragging: false,
     dragStartX: 0,
     dragLastX: 0,
@@ -113,11 +117,11 @@ export function mountGearDial({
   function buildSlotList() {
     const list = [];
     if (!state.examLocked) {
-      list.push({ id: "nav", label: "Chuyển trang", icon: ICONS.home });
+      list.push({ id: "nav", label: "Phân khu", icon: ICONS.home });
     }
-    list.push({ id: "look", label: "Giao diện", icon: ICONS.palette });
+    list.push({ id: "look", label: "Hiển thị", icon: ICONS.palette });
     if (!examSafe && !state.examLocked) {
-      list.push({ id: "audio", label: "Nhạc nền", icon: ICONS.audio });
+      list.push({ id: "audio", label: "Âm nền", icon: ICONS.audio });
     }
     for (const slot of state.contextSlots) {
       if (slot.onlyWhenLocked && !state.examLocked) continue;
@@ -132,13 +136,18 @@ export function mountGearDial({
   root.innerHTML = `
     <div class="gear-backdrop" data-gear-backdrop hidden></div>
     <div class="gear-dock" data-gear-dock>
-      <div class="gear-panel" data-gear-panel hidden role="dialog" aria-label="Bảng điều khiển nhanh"></div>
+      <div class="gear-panel" data-gear-panel hidden role="dialog" aria-label="Điều khiển nhanh"></div>
       <div class="gear-arc-stage" data-gear-arc hidden>
-        <div class="gear-arc-track" aria-hidden="true">${GEAR_TEETH_SVG}</div>
+        <div class="gear-arc-track" aria-hidden="true">
+          ${CNC_ROTOR_SVG}
+          <span class="gear-index-notch" aria-hidden="true"></span>
+        </div>
+        <div class="gear-readout-pill" data-gear-readout aria-live="polite"></div>
         <div class="gear-arc-items" data-gear-items></div>
       </div>
-      <button type="button" class="gear-fab" data-gear-toggle aria-label="Mở thanh bánh răng điều khiển" aria-expanded="false">
+      <button type="button" class="gear-fab" data-gear-toggle aria-label="Mở núm xoay điều khiển" aria-expanded="false">
         <span class="gear-cog" data-gear-cog>${ICONS.gear}</span>
+        <span class="gear-fab-label" data-gear-route>${escapeHtml(ROUTE_SHORT[active] || "Menu")}</span>
         <span class="gear-dot" data-gear-dot hidden></span>
       </button>
     </div>
@@ -148,8 +157,10 @@ export function mountGearDial({
   const panelHost = root.querySelector("[data-gear-panel]");
   const arcStage = root.querySelector("[data-gear-arc]");
   const arcItemsEl = root.querySelector("[data-gear-items]");
+  const readoutEl = root.querySelector("[data-gear-readout]");
   const fabBtn = root.querySelector("[data-gear-toggle]");
   const cogEl = root.querySelector("[data-gear-cog]");
+  const routeLblEl = root.querySelector("[data-gear-route]");
   const ringEl = root.querySelector("[data-gear-ring]");
   const dotEl = root.querySelector("[data-gear-dot]");
 
@@ -158,15 +169,14 @@ export function mountGearDial({
   function createBuiltInPanels() {
     if (!panelMap.has("nav")) {
       const div = document.createElement("div");
-      div.className = "gear-slot-panel stack-sm";
+      div.className = "gear-slot-panel";
       div.dataset.slotPanel = "nav";
       div.hidden = true;
       div.innerHTML = `
-        <span class="customizer-label">Chuyển nhanh phân khu</span>
-        <div class="gear-nav-grid">
+        <div class="gear-nav-strip">
           ${NAV_LINKS.map(
             (n) =>
-              `<a class="gear-nav-link" href="${n.href}"${active === n.id ? ' aria-current="page"' : ""}>${ICONS[n.icon] || ""}<span>${n.label}</span></a>`
+              `<a class="gear-nav-link" href="${n.href}"${state.activeRoute === n.id ? ' aria-current="page"' : ""}>${ICONS[n.icon] || ""}<span>${n.label}</span></a>`
           ).join("")}
         </div>
       `;
@@ -176,12 +186,11 @@ export function mountGearDial({
 
     if (!panelMap.has("look")) {
       const div = document.createElement("div");
-      div.className = "gear-slot-panel stack-sm";
+      div.className = "gear-slot-panel stack-xs";
       div.dataset.slotPanel = "look";
       div.hidden = true;
       div.innerHTML = `
-        <span class="customizer-label">Chủ đề (${themeChoices.length})</span>
-        <div class="theme-chip-grid">
+        <div class="gear-theme-strip" role="group" aria-label="Chủ đề">
           ${themeChoices
             .map(
               ([id, label]) =>
@@ -189,20 +198,21 @@ export function mountGearDial({
             )
             .join("")}
         </div>
-        <span class="customizer-label">Cỡ chữ</span>
-        <div class="font-scale-group">
-          <button type="button" data-font-option="sm" aria-pressed="${activeScale === "sm"}">A-</button>
-          <button type="button" data-font-option="md" aria-pressed="${activeScale === "md"}">A</button>
-          <button type="button" data-font-option="lg" aria-pressed="${activeScale === "lg"}">A+</button>
+        <div class="gear-look-subrow">
+          <div class="font-scale-group" role="group" aria-label="Cỡ chữ">
+            <button type="button" data-font-option="sm" aria-pressed="${activeScale === "sm"}">A-</button>
+            <button type="button" data-font-option="md" aria-pressed="${activeScale === "md"}">A</button>
+            <button type="button" data-font-option="lg" aria-pressed="${activeScale === "lg"}">A+</button>
+          </div>
+          ${
+            examSafe
+              ? ""
+              : `<button type="button" class="gear-sound-chip" data-haptic-toggle aria-pressed="${state.hapticEnabled}" title="Âm thanh tách khi xoay núm">
+                   <span data-haptic-icon>${state.hapticEnabled ? ICONS.audio : ICONS.volumeOff}</span>
+                   <span>Tách</span>
+                 </button>`
+          }
         </div>
-        ${
-          examSafe
-            ? ""
-            : `<button type="button" class="gear-sound-btn" data-haptic-toggle aria-pressed="${state.hapticEnabled}">
-                 <span>Âm thanh "tách" nắp bút</span>
-                 <span data-haptic-label>${state.hapticEnabled ? "Bật" : "Tắt"}</span>
-               </button>`
-        }
       `;
       div.addEventListener("click", (ev) => {
         const themeBtn = ev.target.closest("[data-theme-option]");
@@ -223,8 +233,8 @@ export function mountGearDial({
           state.hapticEnabled = !state.hapticEnabled;
           try { localStorage.setItem(HAPTIC_KEY, state.hapticEnabled ? "1" : "0"); } catch {}
           hapticBtn.setAttribute("aria-pressed", String(state.hapticEnabled));
-          const lbl = hapticBtn.querySelector("[data-haptic-label]");
-          if (lbl) lbl.textContent = state.hapticEnabled ? "Bật" : "Tắt";
+          const ic = hapticBtn.querySelector("[data-haptic-icon]");
+          if (ic) ic.innerHTML = state.hapticEnabled ? ICONS.audio : ICONS.volumeOff;
           if (state.hapticEnabled) playPenClick(true, state.examLocked);
         }
       });
@@ -234,7 +244,7 @@ export function mountGearDial({
 
     if (!examSafe && !panelMap.has("audio")) {
       const div = document.createElement("div");
-      div.className = "gear-slot-panel stack-sm";
+      div.className = "gear-slot-panel";
       div.dataset.slotPanel = "audio";
       div.hidden = true;
       div.innerHTML = `<ambient-audio-bar></ambient-audio-bar>`;
@@ -245,7 +255,7 @@ export function mountGearDial({
     for (const slot of state.contextSlots) {
       if (!panelMap.has(slot.id)) {
         const div = document.createElement("div");
-        div.className = "gear-slot-panel stack-sm";
+        div.className = "gear-slot-panel stack-xs";
         div.dataset.slotPanel = slot.id;
         div.hidden = true;
         if (typeof slot.render === "function") {
@@ -265,17 +275,12 @@ export function mountGearDial({
     arcItemsEl.innerHTML = state.slots
       .map(
         (slot, idx) => `
-          <button type="button" class="gear-slot-btn" data-slot-idx="${idx}" data-slot-id="${escapeHtml(slot.id)}" aria-label="${escapeHtml(slot.label)}">
+          <button type="button" class="gear-slot-btn" data-slot-idx="${idx}" data-slot-id="${escapeHtml(slot.id)}" aria-label="${escapeHtml(slot.label)}" title="${escapeHtml(slot.label)}">
             <span class="gear-slot-icon">${slot.icon || ""}</span>
-            <span class="gear-slot-label">${escapeHtml(slot.label)}</span>
           </button>`
       )
       .join("");
     renderPositions();
-  }
-
-  function isDesktop() {
-    return window.innerWidth >= 900;
   }
 
   function activeIndex() {
@@ -286,6 +291,7 @@ export function mountGearDial({
   function syncActivePanel() {
     const slot = state.slots[activeIndex()];
     const activeId = slot?.id || "";
+    if (readoutEl) readoutEl.textContent = slot?.label || "";
     panelMap.forEach((el, id) => {
       el.hidden = id !== activeId;
     });
@@ -295,21 +301,20 @@ export function mountGearDial({
   }
 
   function renderPositions() {
-    const desktop = isDesktop();
-    const radius = desktop ? 124 : 112;
-    const focusDeg = desktop ? 90 : -90;
+    const radius = 92;
+    const focusDeg = -90;
     const buttons = arcItemsEl.querySelectorAll(".gear-slot-btn");
     const curIdx = activeIndex();
 
     buttons.forEach((btn, idx) => {
       const offset = idx - state.dialPos;
-      const deg = focusDeg + (desktop ? -offset : offset) * SLOT_STEP_DEG;
+      const deg = focusDeg + offset * SLOT_STEP_DEG;
       const rad = (deg * Math.PI) / 180;
       const x = Math.cos(rad) * radius;
       const y = Math.sin(rad) * radius;
       const dist = Math.abs(offset);
-      const scale = Math.max(0.82, 1.15 - dist * 0.18);
-      const opacity = Math.abs(deg - focusDeg) > 96 ? 0 : Math.max(0.45, 1 - dist * 0.28);
+      const scale = Math.max(0.78, 1.16 - dist * 0.2);
+      const opacity = Math.abs(deg - focusDeg) > 94 ? 0 : Math.max(0.38, 1 - dist * 0.3);
       btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
       btn.style.opacity = opacity.toFixed(2);
       btn.style.pointerEvents = opacity < 0.1 ? "none" : "auto";
@@ -317,10 +322,10 @@ export function mountGearDial({
       btn.setAttribute("aria-current", idx === curIdx ? "true" : "false");
     });
 
-    const degRot = state.dialPos * 45 + (state.open ? 30 : 0);
+    const degRot = state.dialPos * 42 + (state.open ? 90 : 0);
     cogEl.style.transform = `rotate(${degRot.toFixed(1)}deg)`;
     if (ringEl) {
-      ringEl.style.transform = `rotate(${(state.dialPos * SLOT_STEP_DEG * (desktop ? 1 : -1)).toFixed(1)}deg)`;
+      ringEl.style.transform = `rotate(${(-state.dialPos * SLOT_STEP_DEG).toFixed(1)}deg)`;
     }
     if (state.open) {
       if (curIdx !== state.lastDetentIdx) {
@@ -331,26 +336,30 @@ export function mountGearDial({
     }
   }
 
+  // Critically-damped spring snap for tactile hardware precision
   function animateToTarget(targetIdx) {
     cancelAnimationFrame(state.rafId);
     const reduced =
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
       document.documentElement.getAttribute("data-theme") === "focus";
     if (reduced) {
       state.dialPos = targetIdx;
+      state.springVel = 0;
       renderPositions();
       return;
     }
     const tick = () => {
-      const diff = targetIdx - state.dialPos;
-      if (Math.abs(diff) < 0.008) {
+      const force = (targetIdx - state.dialPos) * 0.24;
+      state.springVel = (state.springVel + force) * 0.68;
+      state.dialPos += state.springVel;
+      renderPositions();
+      if (Math.abs(targetIdx - state.dialPos) < 0.004 && Math.abs(state.springVel) < 0.004) {
         state.dialPos = targetIdx;
+        state.springVel = 0;
         renderPositions();
         state.rafId = null;
         return;
       }
-      state.dialPos += diff * 0.24;
-      renderPositions();
       state.rafId = requestAnimationFrame(tick);
     };
     state.rafId = requestAnimationFrame(tick);
@@ -361,13 +370,14 @@ export function mountGearDial({
     const maxIdx = Math.max(0, state.slots.length - 1);
     const tick = () => {
       state.dialPos += state.velocity;
-      state.velocity *= 0.88;
+      state.velocity *= 0.86;
       if (state.dialPos < -0.25) { state.dialPos = -0.25; state.velocity = 0; }
       if (state.dialPos > maxIdx + 0.25) { state.dialPos = maxIdx + 0.25; state.velocity = 0; }
       renderPositions();
-      if (Math.abs(state.velocity) > 0.015) {
+      if (Math.abs(state.velocity) > 0.016) {
         state.rafId = requestAnimationFrame(tick);
       } else {
+        state.springVel = state.velocity;
         animateToTarget(activeIndex());
       }
     };
@@ -381,7 +391,7 @@ export function mountGearDial({
     arcStage.hidden = !state.open;
     panelHost.hidden = !state.open;
     fabBtn.setAttribute("aria-expanded", String(state.open));
-    fabBtn.setAttribute("aria-label", state.open ? "Đóng thanh bánh răng" : "Mở thanh bánh răng điều khiển");
+    fabBtn.setAttribute("aria-label", state.open ? "Đóng núm xoay" : "Mở núm xoay điều khiển");
     if (typeof onSpringTap === "function") onSpringTap(fabBtn);
     playPenClick(state.hapticEnabled, state.examLocked);
 
@@ -399,7 +409,6 @@ export function mountGearDial({
     }
   }
 
-  // Events
   fabBtn.addEventListener("click", () => setOpen(!state.open));
   backdrop.addEventListener("click", () => setOpen(false));
 
@@ -411,6 +420,7 @@ export function mountGearDial({
     state.dragStartX = ev.clientX;
     state.dragLastX = ev.clientX;
     state.velocity = 0;
+    state.springVel = 0;
     try { arcStage.setPointerCapture(ev.pointerId); } catch {}
   });
 
@@ -418,9 +428,8 @@ export function mountGearDial({
     if (!state.dragging) return;
     const dx = ev.clientX - state.dragLastX;
     state.dragLastX = ev.clientX;
-    if (Math.abs(ev.clientX - state.dragStartX) > 6) state.dragMoved = true;
-    const dir = isDesktop() ? 1 : -1;
-    const deltaPos = (dx * dir) / 72;
+    if (Math.abs(ev.clientX - state.dragStartX) > 5) state.dragMoved = true;
+    const deltaPos = -dx / 64;
     const maxIdx = Math.max(0, state.slots.length - 1);
     state.dialPos = Math.max(-0.35, Math.min(maxIdx + 0.35, state.dialPos + deltaPos));
     state.velocity = deltaPos;
@@ -446,8 +455,7 @@ export function mountGearDial({
     ev.preventDefault();
     const step = ev.deltaY > 0 || ev.deltaX > 0 ? 1 : -1;
     const maxIdx = Math.max(0, state.slots.length - 1);
-    const next = Math.max(0, Math.min(maxIdx, activeIndex() + step));
-    animateToTarget(next);
+    animateToTarget(Math.max(0, Math.min(maxIdx, activeIndex() + step)));
   }, { passive: false });
 
   arcItemsEl.addEventListener("click", (ev) => {
@@ -465,8 +473,7 @@ export function mountGearDial({
       if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
       ev.preventDefault();
       const maxIdx = Math.max(0, state.slots.length - 1);
-      const next = Math.max(0, Math.min(maxIdx, activeIndex() + (ev.key === "ArrowRight" ? 1 : -1)));
-      animateToTarget(next);
+      animateToTarget(Math.max(0, Math.min(maxIdx, activeIndex() + (ev.key === "ArrowRight" ? 1 : -1))));
     }
   });
 
@@ -496,6 +503,8 @@ export function mountGearDial({
       if (state.open) syncActivePanel();
     },
     setActiveRoute(routeId) {
+      state.activeRoute = routeId;
+      if (routeLblEl) routeLblEl.textContent = ROUTE_SHORT[routeId] || "Menu";
       const navPanel = panelMap.get("nav");
       if (!navPanel) return;
       navPanel.querySelectorAll(".gear-nav-link").forEach((a) => {

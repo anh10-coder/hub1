@@ -35,112 +35,78 @@ Câu 3: Giá trị tích phân $I = \\int_0^1 3x^2 \\, dx + 0.5$ bằng bao nhi�
 `;
 
 export async function mountStudioWorkspace(container, { expiresAt = null, onLogout } = {}) {
-  const expText = expiresAt ? `Phiên hết hạn lúc ${new Date(expiresAt).toLocaleTimeString("vi-VN")}` : "Đã mở khóa 2FA";
+  const expText = expiresAt ? new Date(expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "2FA";
 
   container.innerHTML = `
-    <div class="row-between">
-      <div class="stack-xs">
-        <span class="badge badge-ok">${ICONS.lock}<span>${escapeHtml(expText)}</span></span>
-        <h1>Xưởng Soạn Đề &amp; Tạo Phòng Thi</h1>
-        <p class="text-muted">Dán đề hoặc tải file .txt / .docx / .pdf → sửa lỗi theo số dòng → xuất bản &amp; mở phòng thi.</p>
-      </div>
-      <button type="button" id="studio-logout-btn" class="btn btn-danger">${ICONS.logout}<span>Đăng xuất</span></button>
-    </div>
+    <!-- THANH CÔNG CỤ STUDIO GỌN 1 DÒNG -->
+    <header class="omnibar" aria-label="Thanh công cụ Studio">
+      <span class="badge badge-ok mono" title="Phiên bảo mật 2FA">${ICONS.lock}<span>${escapeHtml(expText)}</span></span>
+      <label for="studio-subject" class="sr-only">Môn học</label>
+      <select id="studio-subject" class="omni-select"></select>
+      <label for="studio-chapter" class="sr-only">Chương mặc định</label>
+      <input id="studio-chapter" class="omni-search" style="padding-left:10px;max-width:160px;" value="Tổng hợp" placeholder="Chương...">
+
+      <button type="button" id="load-sample-btn" class="omni-chip" title="Chèn mẫu 3 phần">Mẫu</button>
+      <button type="button" id="parse-text-btn" class="omni-chip" style="border-color:var(--primary);color:var(--primary);">Phân tích</button>
+
+      <label for="file-upload" class="omni-chip" style="cursor:pointer;" title="Chọn file .txt, .docx, .pdf">
+        <span>File</span>
+        <input id="file-upload" type="file" accept=".txt,.docx,.pdf" class="sr-only">
+      </label>
+      <button type="button" id="parse-file-btn" class="omni-chip" title="Đọc file đã chọn">Đọc file</button>
+
+      <button type="button" id="publish-btn" class="omni-chip" style="background:var(--primary);color:var(--on-primary);border-color:var(--primary);margin-left:auto;" disabled>
+        Xuất bản (<span id="valid-count">0</span>)
+      </button>
+      <button type="button" id="studio-logout-btn" class="omni-chip is-icon" title="Đăng xuất" aria-label="Đăng xuất">${ICONS.logout}</button>
+    </header>
+
+    <div id="studio-status" role="status" aria-live="polite" hidden></div>
 
     <div class="studio-grid">
-      <section class="card stack" aria-labelledby="import-title">
-        <h2 id="import-title">1. Nhập đề cương (svc_importer)</h2>
-
-        <div class="grid-2">
-          <div class="stack-sm">
-            <label for="studio-subject" style="font-size: 0.82rem; font-weight: 600;">Môn học</label>
-            <select id="studio-subject" class="select"></select>
-          </div>
-          <div class="stack-sm">
-            <label for="studio-chapter" style="font-size: 0.82rem; font-weight: 600;">Chương mặc định</label>
-            <input id="studio-chapter" class="input" value="Tổng hợp">
-          </div>
+      <section class="card stack-sm" aria-label="Soạn đề cương">
+        <div class="editor-frame">
+          <div id="line-gutter" class="line-gutter" aria-hidden="true"><div>1</div></div>
+          <textarea id="raw-editor" class="textarea code-editor" spellcheck="false" aria-label="Nội dung đề cương" placeholder="Câu 1: ...&#10;A. ...&#10;*B. ...&#10;C. ...&#10;D. ...&#10;Ý cốt lõi: ..."></textarea>
         </div>
 
-        <div class="stack-sm">
-          <div class="row-between">
-            <label for="raw-editor" style="font-size: 0.82rem; font-weight: 600;">Dán văn bản đề cương (hỗ trợ KaTeX $...$)</label>
-            <button type="button" id="load-sample-btn" class="btn btn-ghost" style="min-height: 36px; font-size: 0.82rem;">Chèn mẫu 3 phần</button>
-          </div>
-          <div class="editor-frame">
-            <div id="line-gutter" class="line-gutter" aria-hidden="true"><div>1</div></div>
-            <textarea id="raw-editor" class="textarea code-editor" spellcheck="false" placeholder="Câu 1: ...&#10;A. ...&#10;*B. ...&#10;C. ...&#10;D. ...&#10;Ý cốt lõi: ..."></textarea>
-          </div>
+        <div id="errors-panel" class="stack-xs" hidden>
+          <strong style="font-size:0.82rem;color:var(--danger);">Lỗi dòng (<span id="error-count">0</span>)</strong>
+          <div id="errors-list" class="stack-xs"></div>
         </div>
 
-        <div class="row-between">
-          <button type="button" id="parse-text-btn" class="btn btn-primary">Phân tích văn bản</button>
-          <div class="row" style="gap: 8px;">
-            <label for="file-upload" class="sr-only">Chọn file .txt, .docx hoặc .pdf</label>
-            <input id="file-upload" type="file" accept=".txt,.docx,.pdf" style="max-width: 210px; font-size: 0.82rem;">
-            <button type="button" id="parse-file-btn" class="btn">Tải file</button>
-          </div>
-        </div>
-
-        <div id="errors-panel" class="stack-sm" hidden>
-          <h3 style="color: var(--danger);">Lỗi cú pháp cần sửa (<span id="error-count">0</span>)</h3>
-          <div id="errors-list" class="stack-sm"></div>
-        </div>
-
-        <div id="studio-status" role="status" aria-live="polite" hidden></div>
-
-        <div class="stack" style="border-top: 1px solid var(--border); padding-top: var(--sp-4);">
-          <h2>2. Tạo mã phòng thi trực tuyến</h2>
-          <form id="create-room-form" class="stack-sm">
+        <details style="border-top: 1px solid var(--border); padding-top: 8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:0.84rem;color:var(--text-muted);">
+            Tạo phòng thi trực tuyến (tùy chọn) ▾
+          </summary>
+          <form id="create-room-form" class="stack-sm" style="padding-top:10px;">
             <div class="grid-2">
-              <div class="stack-sm">
-                <label for="room-title-input" style="font-size: 0.82rem; font-weight: 600;">Tên phòng thi</label>
-                <input id="room-title-input" class="input" value="Kiểm tra 15 phút THPT" required>
-              </div>
-              <div class="stack-sm">
-                <label for="room-duration-input" style="font-size: 0.82rem; font-weight: 600;">Thời lượng (phút)</label>
-                <input id="room-duration-input" class="input mono" type="number" min="1" max="300" value="15" required>
-              </div>
+              <input id="room-title-input" class="input" style="min-height:38px;" value="Kiểm tra 15 phút" aria-label="Tên phòng thi" required>
+              <input id="room-duration-input" class="input mono" style="min-height:38px;" type="number" min="1" max="300" value="15" aria-label="Số phút" required>
             </div>
             <div class="matrix-grid">
-              <div class="stack-sm">
-                <label for="mat-p1" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần I</label>
-                <input id="mat-p1" class="input mono" type="number" min="0" max="100" value="10">
-              </div>
-              <div class="stack-sm">
-                <label for="mat-p2" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần II</label>
-                <input id="mat-p2" class="input mono" type="number" min="0" max="50" value="2">
-              </div>
-              <div class="stack-sm">
-                <label for="mat-p3" style="font-size: 0.78rem; font-weight: 600;">Số câu Phần III</label>
-                <input id="mat-p3" class="input mono" type="number" min="0" max="50" value="2">
-              </div>
+              <input id="mat-p1" class="input mono" style="min-height:38px;" type="number" min="0" max="100" value="10" aria-label="Số câu Phần I" title="Phần I">
+              <input id="mat-p2" class="input mono" style="min-height:38px;" type="number" min="0" max="50" value="2" aria-label="Số câu Phần II" title="Phần II">
+              <input id="mat-p3" class="input mono" style="min-height:38px;" type="number" min="0" max="50" value="2" aria-label="Số câu Phần III" title="Phần III">
             </div>
-            <button type="submit" id="create-room-btn" class="btn btn-ok" style="width: 100%; margin-top: 4px;">
-              Tạo mã phòng 6 ký tự cho lớp
-            </button>
+            <button type="submit" id="create-room-btn" class="btn btn-ok" style="min-height:38px;">Tạo mã phòng</button>
           </form>
 
-          <div id="room-created-box" class="callout callout-ok stack-sm" hidden>
+          <div id="room-created-box" class="callout callout-ok stack-xs" style="margin-top:8px;" hidden>
             <div class="row-between">
-              <span>Mã phòng đã mở:</span>
-              <strong id="created-room-code" class="mono" style="font-size: 1.5rem; letter-spacing: 0.2em;"></strong>
-            </div>
-            <div class="row">
-              <button type="button" id="copy-room-link-btn" class="btn">Sao chép link phòng thi</button>
-              <a id="open-room-link" class="btn btn-primary" href="../web-exam/index.html" target="_blank" rel="noopener">Mở phòng thi →</a>
+              <strong id="created-room-code" class="mono" style="font-size: 1.35rem; letter-spacing: 0.18em;"></strong>
+              <div class="row" style="gap:6px;">
+                <button type="button" id="copy-room-link-btn" class="omni-chip">Copy link</button>
+                <a id="open-room-link" class="omni-chip" href="../web-exam/index.html" target="_blank" rel="noopener">Mở →</a>
+              </div>
             </div>
           </div>
-        </div>
+        </details>
       </section>
 
-      <section class="card stack" aria-labelledby="preview-title">
-        <div class="row-between">
-          <h2 id="preview-title">Xem trước KaTeX (<span id="valid-count">0</span> câu hợp lệ)</h2>
-          <button type="button" id="publish-btn" class="btn btn-primary" disabled>Xuất bản vào kho đề</button>
-        </div>
-        <div id="preview-list" class="stack">
-          <div class="empty-state">Dán văn bản hoặc tải file rồi bấm <strong>Phân tích</strong> để xem trước câu hỏi kèm công thức KaTeX.</div>
+      <section class="card stack-sm" aria-label="Xem trước câu hỏi">
+        <div id="preview-list" class="stack-sm">
+          <div class="empty-state" style="padding:var(--sp-5) var(--sp-3);">Dán đề → bấm <strong>Phân tích</strong> để xem trước KaTeX.</div>
         </div>
       </section>
     </div>
@@ -297,10 +263,10 @@ export async function mountStudioWorkspace(container, { expiresAt = null, onLogo
     }
   });
 
-  container.querySelector("#parse-file-btn").addEventListener("click", async () => {
+  const doParseFile = async () => {
     showStatus("");
     const file = el.fileInput.files?.[0];
-    if (!file) { showStatus("Vui lòng chọn file .txt, .docx hoặc .pdf.", "warn"); return; }
+    if (!file) { showStatus("Chọn file .txt, .docx hoặc .pdf trước.", "warn"); return; }
     const fd = new FormData();
     fd.append("file", file);
     fd.append("subject_id", el.subject.value || "dia12");
@@ -309,11 +275,13 @@ export async function mountStudioWorkspace(container, { expiresAt = null, onLogo
       const res = await apiFetch("/api/importer/parse-file", { method: "POST", body: fd });
       if (file.name.toLowerCase().endsWith(".txt")) el.editor.value = await file.text();
       await renderParseOutput(res);
-      showStatus(`Đã đọc file "${file.name}": ${res.questions.length} câu hợp lệ, ${res.errors.length} lỗi.`, res.errors.length ? "warn" : "ok");
+      showStatus(`${file.name}: ${res.questions.length} câu, ${res.errors.length} lỗi.`, res.errors.length ? "warn" : "ok");
     } catch (err) {
-      if (!handleAuthExpiry(err)) showStatus(`Không đọc được file: ${err.message}`, "danger");
+      if (!handleAuthExpiry(err)) showStatus(`Lỗi file: ${err.message}`, "danger");
     }
-  });
+  };
+  el.fileInput.addEventListener("change", doParseFile);
+  container.querySelector("#parse-file-btn").addEventListener("click", doParseFile);
 
   el.publishBtn.addEventListener("click", async () => {
     el.publishBtn.disabled = true;
@@ -325,13 +293,14 @@ export async function mountStudioWorkspace(container, { expiresAt = null, onLogo
           body: JSON.stringify(q),
         });
         okCount++;
-        el.publishBtn.textContent = `Đang lưu ${okCount}/${state.parsedQuestions.length}...`;
+        el.publishBtn.innerHTML = `Lưu ${okCount}/${state.parsedQuestions.length}...`;
       }
-      showStatus(`Đã xuất bản thành công ${okCount} câu hỏi vào kho đề (${el.subject.value})!`, "ok");
+      showStatus(`Đã lưu ${okCount} câu vào môn ${el.subject.value}.`, "ok");
     } catch (err) {
-      if (!handleAuthExpiry(err)) showStatus(`Đã lưu ${okCount}/${state.parsedQuestions.length} câu thì gặp lỗi: ${err.message}`, "danger");
+      if (!handleAuthExpiry(err)) showStatus(`Đã lưu ${okCount}/${state.parsedQuestions.length} câu, lỗi: ${err.message}`, "danger");
     } finally {
-      el.publishBtn.textContent = "Xuất bản vào kho đề";
+      el.publishBtn.innerHTML = `Xuất bản (<span id="valid-count">${state.parsedQuestions.length}</span>)`;
+      el.validCount = container.querySelector("#valid-count");
       el.publishBtn.disabled = state.parsedQuestions.length === 0;
     }
   });

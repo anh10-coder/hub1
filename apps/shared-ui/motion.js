@@ -1,97 +1,104 @@
 /**
- * Lightweight Motion (WAAPI mini build) wrapper with prefers-reduced-motion
- * AND `data-theme="focus"` guards (GPU-only transform/opacity, < 300ms).
- * NEVER imported by web-exam to keep live exam room lightweight on low-end phones.
+ * GSAP Core ESM Motion Engine for HUB v2 (GPU transform/autoAlpha only, < 320ms).
+ * Respects `prefers-reduced-motion` AND `data-theme="focus"`.
+ * NEVER imported by `web-exam` so live exam rooms remain 100% isolated.
  *
- * Source: https://motion.dev/docs/animate
+ * Source: https://gsap.com/docs/v3/GSAP/
  */
 
-const MOTION_MINI_CDN = "https://cdn.jsdelivr.net/npm/motion@12/mini/+esm";
+const GSAP_ESM_CDN = "https://cdn.jsdelivr.net/npm/gsap@3.12.7/+esm";
 
-let motionModulePromise = null;
+let gsapPromise = null;
 
 function isMotionDisabled() {
   if (typeof window === "undefined") return true;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return true;
   return document.documentElement.getAttribute("data-theme") === "focus";
 }
 
-async function getAnimate() {
+async function getGsap() {
   if (isMotionDisabled()) return null;
-  if (!motionModulePromise) {
-    motionModulePromise = import(MOTION_MINI_CDN)
-      .then((mod) => mod.animate || null)
+  if (!gsapPromise) {
+    gsapPromise = import(GSAP_ESM_CDN)
+      .then((mod) => mod.gsap || mod.default || null)
       .catch(() => null);
   }
-  return motionModulePromise;
+  return gsapPromise;
 }
 
 export async function animateReveal(el, delay = 0) {
   if (!el || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  animate(
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
     el,
-    { opacity: [0, 1], transform: ["translateY(8px)", "translateY(0px)"] },
-    { duration: 0.22, delay, easing: [0.22, 1, 0.36, 1] }
+    { opacity: 0, y: 8 },
+    { opacity: 1, y: 0, duration: 0.22, delay, ease: "power2.out", overwrite: "auto", clearProps: "transform" }
   );
 }
 
 export async function animateStagger(elements, step = 0.04) {
-  if (!elements?.length || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  Array.from(elements).forEach((el, idx) => {
-    animate(
-      el,
-      { opacity: [0, 1], transform: ["translateY(10px)", "translateY(0px)"] },
-      { duration: 0.22, delay: Math.min(idx * step, 0.24), easing: [0.22, 1, 0.36, 1] }
-    );
-  });
+  const list = elements ? Array.from(elements) : [];
+  if (!list.length || isMotionDisabled()) return;
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
+    list,
+    { opacity: 0, y: 10, scale: 0.985 },
+    {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      duration: 0.26,
+      stagger: { each: step, from: "start" },
+      ease: "back.out(1.35)",
+      overwrite: "auto",
+      clearProps: "transform",
+    }
+  );
 }
 
 export async function animateSpringTap(el) {
   if (!el || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  animate(
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
     el,
-    { transform: ["scale(0.97)", "scale(1)"] },
-    { duration: 0.18, easing: [0.22, 1, 0.36, 1] }
+    { scale: 0.95 },
+    { scale: 1, duration: 0.22, ease: "back.out(2.2)", overwrite: "auto", clearProps: "transform" }
   );
 }
 
 export async function animateCardFlip(el, direction = 1) {
   if (!el || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  const startX = direction >= 0 ? 12 : -12;
-  animate(
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
     el,
-    { opacity: [0.35, 1], transform: [`translateX(${startX}px)`, "translateX(0px)"] },
-    { duration: 0.2, easing: [0.22, 1, 0.36, 1] }
+    { opacity: 0.4, x: direction >= 0 ? 12 : -12 },
+    { opacity: 1, x: 0, duration: 0.2, ease: "power2.out", overwrite: "auto", clearProps: "transform" }
   );
 }
 
 export async function animatePopover(el) {
   if (!el || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  animate(
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
     el,
-    { opacity: [0, 1], transform: ["translateY(-4px) scale(0.97)", "translateY(0px) scale(1)"] },
-    { duration: 0.16, easing: [0.22, 1, 0.36, 1] }
+    { opacity: 0, y: -5, scale: 0.97 },
+    { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: "back.out(1.5)", overwrite: "auto", clearProps: "transform" }
   );
 }
 
 export async function animateDebtClear(el) {
   if (!el || isMotionDisabled()) return;
-  const animate = await getAnimate();
-  if (!animate) return;
-  animate(
+  const gsap = await getGsap();
+  if (!gsap) return;
+  gsap.fromTo(
     el,
-    { opacity: [0.8, 1], transform: ["scale(0.96)", "scale(1.02)", "scale(1)"] },
-    { duration: 0.24, easing: [0.22, 1, 0.36, 1] }
+    { scale: 0.96 },
+    { scale: 1, duration: 0.28, ease: "back.out(2)", overwrite: "auto", clearProps: "transform" }
   );
 }
 
@@ -102,7 +109,7 @@ export function animateCountUp(el, to) {
     el.textContent = String(target);
     return;
   }
-  const duration = 280;
+  const duration = 260;
   const start = performance.now();
   const step = (now) => {
     const t = Math.min(1, (now - start) / duration);
@@ -114,10 +121,6 @@ export function animateCountUp(el, to) {
   requestAnimationFrame(step);
 }
 
-/**
- * 6B: Lightweight Click Spark / Debt-clear burst (6–8 GPU particles, 280ms).
- * Respects prefers-reduced-motion and data-theme="focus".
- */
 export function triggerClickSpark(targetEl, color = "var(--ok)") {
   if (!targetEl || isMotionDisabled()) return;
   const rect = targetEl.getBoundingClientRect?.();
