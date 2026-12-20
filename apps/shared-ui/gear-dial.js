@@ -17,7 +17,7 @@ import {
   applyTheme,
   escapeHtml,
   restoreAppearance,
-} from "./core.js?v=20261220d";
+} from "./core.js?v=20261220e";
 
 const NAV_LINKS = [
   { id: "portal", label: "Cổng", href: "../web-portal/index.html", icon: "home" },

@@ -17,12 +17,12 @@ import {
   renderMath,
   renderPromptHtml,
   stripVietnameseAccents,
-} from "../shared-ui/core.js?v=20261220d";
-import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220d";
-import { fetchSWR } from "../shared-ui/idb-cache.js?v=20261220d";
-import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap, triggerClickSpark } from "../shared-ui/motion.js?v=20261220d";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220d";
-import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js?v=20261220d";
+} from "../shared-ui/core.js?v=20261220e";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220e";
+import { fetchSWR } from "../shared-ui/idb-cache.js?v=20261220e";
+import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap, triggerClickSpark } from "../shared-ui/motion.js?v=20261220e";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220e";
+import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js?v=20261220e";
 
 const deviceId = getDeviceSessionId();
 const el = {};
@@ -1245,7 +1245,8 @@ export async function mountView({ params = new URLSearchParams(window.location.s
   };
 }
 
-if (typeof window !== "undefined" && window.location.pathname.includes("/web-study/")) {
+if (typeof window !== "undefined" && !window.__HUB_SHELL_ACTIVE__ && window.location.pathname.includes("/web-study/")) {
+  window.__HUB_SHELL_ACTIVE__ = true;
   const gearDial = mountGearDial({ active: "study", onSpringTap: animateSpringTap });
   initSplash();
   mountView({ params: new URLSearchParams(window.location.search), gearDial }).then((unmount) => {

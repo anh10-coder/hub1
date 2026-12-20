@@ -6,7 +6,7 @@
  * - KaTeX Auto-Render CDN: https://katex.org/docs/autorender.html
  */
 
-import { API_BASE_URL, STORAGE_CDN_URL } from "./config.js?v=20261220d";
+import { API_BASE_URL, STORAGE_CDN_URL } from "./config.js?v=20261220e";
 
 const THEME_KEY = "hub_v2_theme";
 const FONT_SCALE_KEY = "hub_v2_font_scale";

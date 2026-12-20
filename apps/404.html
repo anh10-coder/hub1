@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB 12 — Đang chuyển hướng...</title>
+  <script>
+    (function () {
+      var p = location.pathname;
+      var q = location.search || "";
+      // Strip accidental /apps/ prefix on GitHub Pages
+      if (p.indexOf("/apps/") !== -1) {
+        location.replace(p.replace("/apps/", "/") + q);
+        return;
+      }
+      // Redirect legacy v1 subject bookmarks cleanly to web-study
+      var legacyMap = {
+        "dia-li-12": "dia12",
+        "toan-12": "toan12",
+        "vat-li-12": "ly12",
+        "hoa-hoc-12": "hoa12",
+        "sinh-hoc-12": "sinh12",
+        "lich-su-12": "su12",
+        "ngu-van-12": "van12",
+        "tieng-anh-12": "anh12",
+        "tin-hoc-12": "tin12",
+        "cong-nghe-12": "cn12"
+      };
+      var base = p.indexOf("/hub1/") !== -1 ? "/hub1" : "";
+      for (var oldSlug in legacyMap) {
+        if (p.indexOf("/" + oldSlug) !== -1) {
+          location.replace(base + "/web-study/index.html?subject=" + legacyMap[oldSlug]);
+          return;
+        }
+      }
+      location.replace(base + "/web-portal/index.html");
+    })();
+  </script>
+</head>
+<body>
+  <p>Đang chuyển về <a href="/hub1/web-portal/index.html">HUB 12</a>...</p>
+</body>
+</html>
