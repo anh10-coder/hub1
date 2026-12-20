@@ -17,12 +17,12 @@ import {
   renderMath,
   renderPromptHtml,
   stripVietnameseAccents,
-} from "../shared-ui/core.js?v=20261220";
-import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220";
-import { fetchSWR } from "../shared-ui/idb-cache.js?v=20261220";
-import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap, triggerClickSpark } from "../shared-ui/motion.js?v=20261220";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220";
-import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js?v=20261220";
+} from "../shared-ui/core.js?v=20261220d";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220d";
+import { fetchSWR } from "../shared-ui/idb-cache.js?v=20261220d";
+import { animateCardFlip, animateDebtClear, animateReveal, animateSpringTap, triggerClickSpark } from "../shared-ui/motion.js?v=20261220d";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220d";
+import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js?v=20261220d";
 
 const deviceId = getDeviceSessionId();
 const el = {};
