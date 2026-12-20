@@ -8,13 +8,13 @@
  * - MDN View Transitions API: https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition
  */
 
-import { prefetchSubjectBank } from "./idb-cache.js?v=20261220";
+import { prefetchSubjectBank } from "./idb-cache.js?v=20261220d";
 
 const ROUTE_MAP = {
-  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js?v=20261220" },
-  study: { path: "../web-study/index.html", module: "../web-study/study.js?v=20261220" },
-  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js?v=20261220" },
-  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js?v=20261220" },
+  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js?v=20261220d" },
+  study: { path: "../web-study/index.html", module: "../web-study/study.js?v=20261220d" },
+  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js?v=20261220d" },
+  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js?v=20261220d" },
 };
 
 const templateCache = new Map();
