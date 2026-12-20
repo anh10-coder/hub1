@@ -14,7 +14,7 @@ const DEVICE_KEY = "hub_v2_device_session_id";
 const ACTIVITY_KEY = "hub_v2_activity";
 
 export const THEME_OPTIONS = [
-  ["paper", "Sáng"],
+  ["paper", "Giấy"],
   ["night", "Đêm"],
   ["sepia", "Ấm"],
   ["focus", "Tập trung"],
@@ -32,7 +32,15 @@ export const ICONS = {
   book: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
   exam: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h4"/></svg>`,
   studio: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
-  gear: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  gear: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="2.4" stroke-dasharray="2.1 2.2"/><circle cx="12" cy="12" r="5.2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/></svg>`,
+  bolt: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>`,
+  refresh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  shuffle: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`,
+  swap: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>`,
+  sliders: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg>`,
+  key: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3"/></svg>`,
+  arrowRight: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>`,
+  volumeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>`,
   search: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
   map: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>`,
   send: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
@@ -61,16 +69,63 @@ export function applyFontScale(scale) {
   return next;
 }
 
-export function applyTheme(theme, { examSafe = false, persist = true } = {}) {
+export function applyTheme(theme, { examSafe = false, persist = true, origin = null } = {}) {
   const allowedIds = examSafe ? EXAM_SAFE_THEME_IDS : new Set(THEME_OPTIONS.map(([id]) => id));
   const next = allowedIds.has(theme) ? theme : "paper";
-  document.documentElement.setAttribute("data-theme", next);
-  if (persist) {
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
+  const current = document.documentElement.getAttribute("data-theme") || "paper";
+
+  const commit = () => {
+    document.documentElement.setAttribute("data-theme", next);
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+    }
+    document.querySelectorAll("[data-theme-option]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.themeOption === next));
+    });
+  };
+
+  // 4A: Circular clip-path View Transition reveal from tap/click origin
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const canReveal =
+    origin &&
+    next !== current &&
+    next !== "focus" &&
+    !reduced &&
+    typeof document.startViewTransition === "function" &&
+    typeof document.documentElement.animate === "function";
+
+  if (!canReveal) {
+    commit();
+    return next;
   }
-  document.querySelectorAll("[data-theme-option]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.themeOption === next));
-  });
+
+  const x = Number.isFinite(origin.x) ? origin.x : window.innerWidth / 2;
+  const y = Number.isFinite(origin.y) ? origin.y : window.innerHeight / 2;
+  const maxR = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+  const root = document.documentElement;
+  root.classList.add("theme-vt-active");
+  const vt = document.startViewTransition(commit);
+  vt.ready
+    .then(() => {
+      root.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${Math.ceil(maxR)}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 340,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        }
+      );
+    })
+    .catch(() => {});
+  vt.finished.finally(() => root.classList.remove("theme-vt-active"));
   return next;
 }
 
@@ -137,7 +192,16 @@ export function initTheme(containerSelector = "[data-theme-switcher]", options =
     });
     panel.addEventListener("click", (ev) => {
       const themeBtn = ev.target.closest("[data-theme-option]");
-      if (themeBtn) applyTheme(themeBtn.dataset.themeOption, { examSafe });
+      if (themeBtn) {
+        const rect = themeBtn.getBoundingClientRect();
+        applyTheme(themeBtn.dataset.themeOption, {
+          examSafe,
+          origin: {
+            x: ev.clientX || rect.left + rect.width / 2,
+            y: ev.clientY || rect.top + rect.height / 2,
+          },
+        });
+      }
       const fontBtn = ev.target.closest("[data-font-option]");
       if (fontBtn) applyFontScale(fontBtn.dataset.fontOption);
     });

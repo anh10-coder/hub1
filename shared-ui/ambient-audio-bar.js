@@ -1,20 +1,17 @@
 /**
- * <ambient-audio-bar> Custom Element (DEFAULT OFF — never autoplays).
- * Zero preloaded tracks! Supports:
- * - Procedural Web Audio API focus sounds (Rain / Brown Noise)
- * - User's local audio file via URL.createObjectURL(file)
- * - User's external stream URL (http/https)
+ * <ambient-audio-bar> Custom Element (DEFAULT OFF — compact 1-tap chips + volume).
+ * Zero preloaded tracks! Procedural Rain / Brown Noise, local file, or external URL.
  * NEVER imported by web-exam.
  */
 
 import { ICONS } from "./core.js";
 
-const SOURCES = [
-  { id: "off", label: "Tắt âm thanh", kind: "off" },
-  { id: "rain", label: "Tiếng mưa dịu (Web Audio)", kind: "rain" },
-  { id: "brown", label: "Brown Noise tập trung", kind: "brown" },
-  { id: "local", label: "Chọn file nhạc trên máy...", kind: "local" },
-  { id: "url", label: "Dán link stream ngoài...", kind: "url" },
+const CHIPS = [
+  { id: "off", label: "Tắt" },
+  { id: "rain", label: "Mưa" },
+  { id: "brown", label: "Brown" },
+  { id: "local", label: "File" },
+  { id: "url", label: "Link" },
 ];
 
 class AmbientAudioBar extends HTMLElement {
@@ -31,60 +28,43 @@ class AmbientAudioBar extends HTMLElement {
 
   connectedCallback() {
     this.innerHTML = `
-      <div class="audio-bar stack-sm" role="region" aria-label="Âm thanh nền tùy chọn">
-        <div class="row-between" style="width: 100%; gap: 8px;">
-          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:0.85rem;">
-            ${ICONS.audio}<span>Nhạc nền</span>
-          </span>
-          <button type="button" class="btn btn-ghost" data-audio-toggle style="min-height:36px;padding:0 10px;font-size:0.8125rem;">
-            Đang tắt
-          </button>
+      <div class="audio-bar stack-xs" role="region" aria-label="Âm nền">
+        <div class="audio-chip-row" role="group" aria-label="Nguồn âm">
+          ${CHIPS.map(
+            (c) =>
+              `<button type="button" class="audio-chip" data-src="${c.id}" aria-pressed="${c.id === "off"}">${c.label}</button>`
+          ).join("")}
         </div>
-        <label class="sr-only" for="hub-ambient-select">Chọn nguồn âm thanh nền</label>
-        <select id="hub-ambient-select" class="select" style="width: 100%;">
-          ${SOURCES.map((s) => `<option value="${s.id}">${s.label}</option>`).join("")}
-        </select>
-        <div data-local-box hidden style="width: 100%;">
-          <label class="sr-only" for="hub-ambient-file">Chọn file nhạc từ máy</label>
-          <input id="hub-ambient-file" type="file" accept="audio/*" style="width: 100%; font-size: 0.8rem;" />
+        <div data-local-box hidden>
+          <input id="hub-ambient-file" type="file" accept="audio/*" style="width:100%;font-size:0.76rem;" aria-label="Chọn file âm thanh" />
         </div>
-        <form data-url-form hidden class="row" style="width: 100%; gap: 6px; flex-wrap: nowrap;">
-          <label class="sr-only" for="hub-ambient-url">Link stream audio</label>
-          <input id="hub-ambient-url" class="input" type="url" placeholder="https://... (mp3/ogg/stream)" style="min-height: 36px; font-size: 0.8rem; flex: 1;" />
-          <button type="submit" class="btn btn-primary" style="min-height: 36px; padding: 0 12px; font-size: 0.8rem;">Phát</button>
+        <form data-url-form hidden class="row" style="gap:4px;flex-wrap:nowrap;">
+          <input id="hub-ambient-url" class="input" type="url" placeholder="https://..." style="min-height:32px;padding:2px 8px;font-size:0.78rem;flex:1;" aria-label="Link stream" />
+          <button type="submit" class="btn btn-primary" style="min-height:32px;padding:0 10px;font-size:0.78rem;">Phát</button>
         </form>
-        <div class="row-between" style="width: 100%; gap: 8px;">
-          <label for="hub-ambient-vol" class="text-muted" style="font-size: 0.78rem;">Âm lượng</label>
-          <input id="hub-ambient-vol" type="range" min="0" max="1" step="0.05" value="${this._volume}" aria-label="Âm lượng âm thanh nền" style="flex: 1;" />
+        <div class="row" style="gap:8px;flex-wrap:nowrap;width:100%;">
+          <span class="text-muted" style="display:inline-flex;">${ICONS.audio}</span>
+          <input id="hub-ambient-vol" type="range" min="0" max="1" step="0.05" value="${this._volume}" aria-label="Âm lượng" style="flex:1;height:28px;" />
         </div>
-        <p data-audio-status class="text-muted" style="font-size: 0.75rem;" hidden></p>
+        <p data-audio-status class="text-muted" style="font-size:0.72rem;" hidden></p>
       </div>
     `;
 
-    this._select = this.querySelector("#hub-ambient-select");
+    this._chips = Array.from(this.querySelectorAll("[data-src]"));
     this._vol = this.querySelector("#hub-ambient-vol");
-    this._btn = this.querySelector("[data-audio-toggle]");
     this._localBox = this.querySelector("[data-local-box]");
     this._fileInput = this.querySelector("#hub-ambient-file");
     this._urlForm = this.querySelector("[data-url-form]");
     this._urlInput = this.querySelector("#hub-ambient-url");
     this._statusEl = this.querySelector("[data-audio-status]");
 
-    this._select.addEventListener("change", () => this._switchSource(this._select.value));
-    this._vol.addEventListener("input", () => this._setVolume(Number(this._vol.value)));
-    this._btn.addEventListener("click", () => {
-      if (this._activeId === "off") {
-        this._select.value = "brown";
-        this._switchSource("brown");
-      } else {
-        this._select.value = "off";
-        this._switchSource("off");
-      }
+    this._chips.forEach((btn) => {
+      btn.addEventListener("click", () => this._switchSource(btn.dataset.src));
     });
+    this._vol.addEventListener("input", () => this._setVolume(Number(this._vol.value)));
     this._fileInput.addEventListener("change", () => {
-      const file = this._fileInput.files?.[0];
-      if (!file) return;
-      this._playLocalFile(file);
+      const f = this._fileInput.files?.[0];
+      if (f) this._playLocalFile(f);
     });
     this._urlForm.addEventListener("submit", (ev) => {
       ev.preventDefault();
@@ -103,6 +83,10 @@ class AmbientAudioBar extends HTMLElement {
 
   _emitState(active) {
     this.dispatchEvent(new CustomEvent("ambient-change", { bubbles: true, detail: { active } }));
+  }
+
+  _syncChips(id) {
+    this._chips?.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.src === id)));
   }
 
   _stopAll() {
@@ -131,7 +115,7 @@ class AmbientAudioBar extends HTMLElement {
   _startProcedural(kind) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) {
-      this._setStatus("Trình duyệt không hỗ trợ Web Audio API.");
+      this._setStatus("Không hỗ trợ Web Audio.");
       return;
     }
     if (!this._audioCtx) this._audioCtx = new AudioCtx();
@@ -161,15 +145,11 @@ class AmbientAudioBar extends HTMLElement {
     const gain = this._audioCtx.createGain();
     gain.gain.value = this._volume * 0.45;
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this._audioCtx.destination);
+    src.connect(filter).connect(gain).connect(this._audioCtx.destination);
     src.start();
 
     this._noiseNode = src;
     this._gainNode = gain;
-    this._btn.textContent = "Tắt âm";
-    this._setStatus(kind === "rain" ? "Đang phát tiếng mưa (Web Audio)." : "Đang phát Brown Noise.");
     this._emitState(true);
   }
 
@@ -182,17 +162,16 @@ class AmbientAudioBar extends HTMLElement {
     audio.volume = this._volume;
     this._mediaEl = audio;
     this._activeId = "local";
-    this._btn.textContent = "Tắt âm";
-    this._setStatus(`Đang phát file: ${file.name}`);
+    this._setStatus(file.name.slice(0, 32));
     audio.play().then(() => this._emitState(true)).catch(() => {
-      this._setStatus("Không phát được file âm thanh này.");
+      this._setStatus("Lỗi đọc file.");
       this._emitState(false);
     });
   }
 
   _playExternalUrl(rawUrl) {
     if (!/^https?:\/\//i.test(rawUrl)) {
-      this._setStatus("Link stream phải bắt đầu bằng http:// hoặc https://");
+      this._setStatus("Cần http:// hoặc https://");
       return;
     }
     this._stopAll();
@@ -202,13 +181,8 @@ class AmbientAudioBar extends HTMLElement {
     audio.volume = this._volume;
     this._mediaEl = audio;
     this._activeId = "url";
-    this._btn.textContent = "Tắt âm";
-    this._setStatus("Đang kết nối stream ngoài...");
-    audio.play().then(() => {
-      this._setStatus("Đang phát stream ngoài.");
-      this._emitState(true);
-    }).catch(() => {
-      this._setStatus("Không phát được link này (CORS hoặc định dạng không hỗ trợ).");
+    audio.play().then(() => this._emitState(true)).catch(() => {
+      this._setStatus("Không phát được link.");
       this._emitState(false);
     });
   }
@@ -216,27 +190,19 @@ class AmbientAudioBar extends HTMLElement {
   _switchSource(id) {
     this._stopAll();
     this._activeId = id;
+    this._syncChips(id);
     this._localBox.hidden = id !== "local";
     this._urlForm.hidden = id !== "url";
     this._setStatus("");
 
     if (id === "off") {
-      this._btn.textContent = "Đang tắt";
       this._emitState(false);
-      return;
-    }
-    if (id === "rain" || id === "brown") {
+    } else if (id === "rain" || id === "brown") {
       this._startProcedural(id);
-      return;
-    }
-    if (id === "local") {
-      this._btn.textContent = "Đang chờ file";
+    } else if (id === "local") {
       this._emitState(false);
       if (this._fileInput.files?.[0]) this._playLocalFile(this._fileInput.files[0]);
-      return;
-    }
-    if (id === "url") {
-      this._btn.textContent = "Đang chờ link";
+    } else {
       this._emitState(false);
     }
   }

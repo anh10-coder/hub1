@@ -80,7 +80,22 @@ export function mountShortAnswer4Box(
     </div>
   `;
 
+  const rowEl = container.querySelector(".thpt-4box-row");
   const inputs = Array.from(container.querySelectorAll(".thpt-box"));
+
+  function pulseBox(inp) {
+    if (!inp) return;
+    inp.classList.remove("is-pop");
+    void inp.offsetWidth;
+    inp.classList.add("is-pop");
+  }
+
+  function shakeRow() {
+    if (!rowEl) return;
+    rowEl.classList.remove("is-shake");
+    void rowEl.offsetWidth;
+    rowEl.classList.add("is-shake");
+  }
 
   function getValue() {
     return chars.join("");
@@ -102,6 +117,8 @@ export function mountShortAnswer4Box(
     const seq = sanitizeSequence(text);
     for (let i = 0; i < 4; i++) chars[i] = seq[i] || "";
     emitChange();
+    if (seq.length) pulseBox(inputs[Math.min(seq.length - 1, 3)]);
+    else shakeRow();
     const nextFocus = Math.min(seq.length, 3);
     inputs[nextFocus]?.focus();
   }
@@ -123,10 +140,12 @@ export function mountShortAnswer4Box(
       const valid = isValidCellChar(chars, idx, raw);
       if (!valid) {
         inp.value = chars[idx];
+        shakeRow();
         return;
       }
       chars[idx] = valid;
       emitChange();
+      pulseBox(inp);
       if (idx < 3) inputs[idx + 1].focus();
     });
 
