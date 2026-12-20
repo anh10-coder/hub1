@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUB 12 — Ôn Đề Cương</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
-  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t==="ambient")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t==="ambient")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}}catch(e){}})();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
-  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <link rel="stylesheet" href="../shared-ui/tokens.css?v=20261220">
   <style>
     .omni-tabs {
       height: 36px;
@@ -310,7 +310,6 @@
   </style>
 </head>
 <body class="has-gear-dial">
-  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB 12</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
   <main id="main-content" class="container stack">
@@ -440,7 +439,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="../shared-ui/ambient-audio-bar.js"></script>
-  <script type="module" src="./study.js"></script>
+  <script type="module" src="../shared-ui/ambient-audio-bar.js?v=20261220"></script>
+  <script type="module" src="./study.js?v=20261220"></script>
 </body>
 </html>

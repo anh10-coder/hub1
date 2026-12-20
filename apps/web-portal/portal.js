@@ -11,11 +11,11 @@ import {
   getDeviceSessionId,
   getStudyStats,
   initSplash,
-} from "../shared-ui/core.js";
-import { mountGearDial } from "../shared-ui/gear-dial.js";
-import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js";
-import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
+} from "../shared-ui/core.js?v=20261220";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220";
+import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js?v=20261220";
+import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js?v=20261220";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220";
 
 const CARD_HUES = [252, 162, 34, 215];
 const LAST_SUBJECT_KEY = "hub_v2_last_subject";

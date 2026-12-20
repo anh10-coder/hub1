@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HUB v2 — Phòng Thi Trực Tuyến</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d4ed8'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>H</text></svg>">
-  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t!=="paper"&&t!=="night"&&t!=="focus")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);}catch(e){}})();</script>
-  <link rel="stylesheet" href="../shared-ui/tokens.css">
+  <script>(function(){try{var t=localStorage.getItem("hub_v2_theme")||"paper";if(t!=="paper"&&t!=="night"&&t!=="focus")t="paper";var f=localStorage.getItem("hub_v2_font_scale")||"md";document.documentElement.setAttribute("data-theme",t);document.documentElement.setAttribute("data-font-scale",f);if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}}catch(e){}})();</script>
+  <link rel="stylesheet" href="../shared-ui/tokens.css?v=20261220">
   <style>
     /* Minimal zero-lag styles for low-end devices (strictly isolated from study/studio/audio) */
     .exam-shell {
@@ -150,7 +150,6 @@
   </style>
 </head>
 <body class="has-gear-dial">
-  <div id="hub-splash" class="hub-splash" aria-hidden="true">HUB v2 · Phòng Thi</div>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
   <main id="main-content" class="container stack">
@@ -282,6 +281,6 @@
     </section>
   </main>
 
-  <script type="module" src="./exam.js"></script>
+  <script type="module" src="./exam.js?v=20261220"></script>
 </body>
 </html>
