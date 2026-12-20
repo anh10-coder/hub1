@@ -8,6 +8,7 @@ import {
   ICONS,
   apiFetch,
   applyTheme,
+  attachAutoHideOmnibar,
   escapeHtml,
   getDeviceSessionId,
   initSplash,
@@ -37,6 +38,8 @@ const state = {
   page: 1,
   pageSize: 20,
   cramMode: false,
+  spoilerMode: false,
+  revealedIds: new Set(),
   themeBeforeCram: null,
   debtOnly: false,
   shuffleQuestions: false,
@@ -63,6 +66,7 @@ function refreshDomRefs() {
     chapterSelect: document.getElementById("chapter-select"),
     typeSelect: document.getElementById("type-select"),
     searchInput: document.getElementById("search-input"),
+    spoilerToggle: document.getElementById("spoiler-toggle"),
     cramToggle: document.getElementById("cram-toggle"),
     practiceControls: document.getElementById("practice-controls"),
     restartBtn: document.getElementById("restart-practice-btn"),
@@ -298,6 +302,7 @@ function syncModeUI() {
   if (tabsWrap) tabsWrap.setAttribute("data-active-idx", isRead ? "0" : "1");
   document.getElementById("tab-read").setAttribute("aria-selected", String(isRead));
   document.getElementById("tab-practice").setAttribute("aria-selected", String(!isRead));
+  if (el.spoilerToggle) el.spoilerToggle.hidden = !isRead;
   el.cramToggle.hidden = !isRead;
   el.practiceControls.hidden = isRead;
   el.readView.hidden = !isRead;
@@ -310,7 +315,7 @@ function syncModeUI() {
 
 async function renderReadMode() {
   if (!state.items.length) {
-    el.readView.innerHTML = `<div class="card empty-state">Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.</div>`;
+    el.readView.innerHTML = `<div class="empty-state">Không tìm thấy câu hỏi phù hợp với bộ lọc hiện tại.</div>`;
     return;
   }
 
@@ -322,18 +327,22 @@ async function renderReadMode() {
       const globalNum = (state.page - 1) * state.pageSize + idx + 1;
       const debt = state.wrongMap.get(q.id);
       const debtTag = debt && !debt.mastered
-        ? `<span class="badge badge-warn">Đang nợ · đúng ${debt.consecutive_correct}/2</span>`
+        ? `<span class="badge badge-warn">Nợ · ${debt.consecutive_correct}/2</span>`
         : "";
 
+      const isMasked = state.spoilerMode && !state.revealedIds.has(q.id);
       let bodyHtml = "";
       if (q.question_type === "part1_mcq") {
         if (state.cramMode) {
-          bodyHtml = `<div class="opt-item is-correct">${ICONS.check}<span>Đáp án đúng: <strong>${letters[q.correct_index]}. ${escapeHtml(q.options[q.correct_index])}</strong></span></div>`;
+          bodyHtml = isMasked
+            ? `<button type="button" class="reveal-pill-btn" data-reveal-q="${escapeHtml(q.id)}">${ICONS.eye}<span>Chạm hiện đáp án &amp; Ý cốt lõi</span></button>`
+            : `<div class="opt-row-flat is-correct">${ICONS.springCheck}<span><strong>${letters[q.correct_index]}. ${escapeHtml(q.options[q.correct_index])}</strong></span></div>`;
         } else {
           bodyHtml = `<ul class="opt-list">${q.options
             .map((opt, oi) => {
               const ok = oi === q.correct_index;
-              return `<li class="opt-item ${ok ? "is-correct" : ""}">${ok ? ICONS.check : `<span class="mono">${letters[oi]}.</span>`}<span>${ok ? `${letters[oi]}. ` : ""}${escapeHtml(opt)}</span></li>`;
+              const showOk = ok && !isMasked;
+              return `<li class="opt-row-flat ${showOk ? "is-correct" : ""} ${isMasked ? "is-spoiler-pick" : ""}" ${isMasked ? `data-reveal-q="${escapeHtml(q.id)}"` : ""}>${showOk ? ICONS.springCheck : `<span class="mono text-muted">${letters[oi]}.</span>`}<span>${showOk ? `${letters[oi]}. ` : ""}${escapeHtml(opt)}</span></li>`;
             })
             .join("")}</ul>`;
         }
@@ -341,24 +350,37 @@ async function renderReadMode() {
         const rows = q.statements
           .map((st, si) => {
             const truth = Boolean(q.correct_flags[si]);
-            return `<li class="opt-item ${truth ? "is-correct" : ""}">
-              <span class="badge ${truth ? "badge-ok" : "badge-danger"}">${tfLetters[si]}) ${truth ? "ĐÚNG" : "SAI"}</span>
+            return `<li class="opt-row-flat ${!isMasked && truth ? "is-correct" : ""} ${isMasked ? "is-spoiler-pick" : ""}" ${isMasked ? `data-reveal-q="${escapeHtml(q.id)}"` : ""}>
+              <span class="badge ${isMasked ? "" : truth ? "badge-ok" : "badge-danger"} ${isMasked ? "spoiler-mask is-hidden-ans" : ""}">${tfLetters[si]}) ${truth ? "ĐÚNG" : "SAI"}</span>
               <span>${escapeHtml(st)}</span>
             </li>`;
           })
           .join("");
         bodyHtml = `<ul class="opt-list">${rows}</ul>`;
       } else {
-        bodyHtml = `<div class="opt-item is-correct">${ICONS.check}<span>Đáp án: <strong class="mono">${escapeHtml((q.accepted_answers || []).join(" | "))}${q.unit ? ` ${escapeHtml(q.unit)}` : ""}</strong></span></div>`;
+        const ansStr = `${escapeHtml((q.accepted_answers || []).join(" | "))}${q.unit ? ` ${escapeHtml(q.unit)}` : ""}`;
+        bodyHtml = `<div class="opt-row-flat ${isMasked ? "is-spoiler-pick" : "is-correct"}" ${isMasked ? `data-reveal-q="${escapeHtml(q.id)}"` : ""}>${isMasked ? ICONS.eye : ICONS.springCheck}<span>Đáp án: <strong class="mono ${isMasked ? "spoiler-mask is-hidden-ans" : ""}">${ansStr}</strong></span></div>`;
       }
 
+      const coreHtml = isMasked
+        ? `<div class="core-point-flat" data-reveal-q="${escapeHtml(q.id)}" style="cursor:pointer;">
+             <strong>Ý cốt lõi:</strong> <span class="spoiler-mask is-hidden-ans">${escapeHtml(q.core_point)}</span>
+           </div>`
+        : `<div class="core-point-flat">
+             <strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span>
+           </div>`;
+
+      // 3D: Fold long explanations cleanly by default
       const explainHtml = !state.cramMode && q.explanation
-        ? `<p class="text-muted" style="font-size: 0.9rem;"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</p>`
+        ? `<details class="explain-fold">
+             <summary>Xem giải thích ▾</summary>
+             <div class="explain-body">${escapeHtml(q.explanation)}</div>
+           </details>`
         : "";
 
       const isHighlighted = state.highlightedNum === globalNum;
       return `
-        <article class="card stack-sm study-card ${isHighlighted ? "is-jump-highlight" : ""}" data-q-num="${globalNum}">
+        <article class="study-item stack-sm ${isHighlighted ? "is-jump-highlight" : ""}" data-q-num="${globalNum}" data-q-id="${escapeHtml(q.id)}">
           <div class="q-meta-line">
             <div class="row" style="gap: 6px;">
               <span class="q-num-pill">#${globalNum}</span>
@@ -366,11 +388,9 @@ async function renderReadMode() {
             </div>
             ${debtTag}
           </div>
-          <div class="stack-sm">${renderPromptHtml(q.prompt, state.cramMode ? [] : q.media_assets)}</div>
+          <div class="q-prompt stack-xs">${renderPromptHtml(q.prompt, state.cramMode ? [] : q.media_assets)}</div>
           ${bodyHtml}
-          <div class="core-point-box">
-            <strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span>
-          </div>
+          ${coreHtml}
           ${explainHtml}
         </article>
       `;
@@ -385,7 +405,7 @@ async function renderReadMode() {
 
   await renderMath(el.readView);
   el.readView.querySelectorAll("article").forEach((card, i) => {
-    if (i < 6) animateReveal(card, i * 0.03);
+    if (i < 6) animateReveal(card, i * 0.025);
   });
 
   if (state.pendingScrollNum !== null) {
@@ -475,10 +495,10 @@ async function renderPracticeMode(flip = false) {
   if (fb) {
     feedbackHtml = `
       <div id="practice-feedback-box" class="callout ${fb.isCorrect ? "callout-ok" : "callout-danger"} stack-sm" role="status">
-        <strong>${fb.headline}</strong>
+        <strong style="display:inline-flex;align-items:center;gap:6px;">${fb.isCorrect ? ICONS.springCheck : ""}${fb.headline}</strong>
         ${fb.streakNote ? `<span>${escapeHtml(fb.streakNote)}</span>` : ""}
-        <div class="core-point-box"><strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span></div>
-        ${q.explanation ? `<p style="font-size: 0.9rem;"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</p>` : ""}
+        <div class="core-point-flat"><strong>Ý cốt lõi:</strong> <span class="highlight-sweep">${escapeHtml(q.core_point)}</span></div>
+        ${q.explanation ? `<details class="explain-fold"><summary>Xem giải thích ▾</summary><div class="explain-body">${escapeHtml(q.explanation)}</div></details>` : ""}
       </div>
     `;
   }
@@ -837,6 +857,26 @@ function bindEvents() {
     renderReadMode();
   });
 
+  // 3D: Active Recall spoiler toggle & per-question tap-to-reveal
+  el.spoilerToggle?.addEventListener("click", () => {
+    state.spoilerMode = !state.spoilerMode;
+    state.revealedIds.clear();
+    el.spoilerToggle.setAttribute("aria-checked", String(state.spoilerMode));
+    const ic = document.getElementById("spoiler-icon");
+    if (ic) ic.innerHTML = state.spoilerMode ? ICONS.eye : ICONS.eyeOff;
+    renderReadMode();
+  });
+
+  el.readView.addEventListener("click", (ev) => {
+    if (!state.spoilerMode) return;
+    const hit = ev.target.closest("[data-reveal-q]");
+    if (!hit) return;
+    const qid = hit.dataset.revealQ;
+    if (!qid || state.revealedIds.has(qid)) return;
+    state.revealedIds.add(qid);
+    renderReadMode();
+  });
+
   // Mobile 1-hand bottom bar & horizontal swipe in Practice mode
   el.mobPrevBtn.addEventListener("click", () => document.getElementById("practice-prev-btn")?.click());
   el.mobMainBtn.addEventListener("click", () => {
@@ -1004,7 +1044,10 @@ export async function mountView({ params = new URLSearchParams(window.location.s
   state.q = params.get("q") || "";
   state.page = 1;
   state.cramMode = false;
+  state.spoilerMode = false;
+  state.revealedIds.clear();
   state.tocOpen = false;
+  const cleanupAutoHide = attachAutoHideOmnibar(el.omnibar, { isPinned: () => state.tocOpen });
   state.highlightedNum = null;
   state.pendingScrollNum = null;
   if (el.searchInput) el.searchInput.value = state.q;
@@ -1083,6 +1126,7 @@ export async function mountView({ params = new URLSearchParams(window.location.s
     if (node) node.innerHTML = svg;
   };
   setIcon("study-search-icon", ICONS.search);
+  setIcon("spoiler-icon", ICONS.eyeOff);
   setIcon("cram-icon", ICONS.bolt);
   setIcon("restart-practice-btn", ICONS.refresh);
   setIcon("shuffle-q-btn", ICONS.shuffle);
@@ -1191,6 +1235,7 @@ export async function mountView({ params = new URLSearchParams(window.location.s
     await jumpToQuestionNumber(Number(jumpOnMount[1]));
   }
   return () => {
+    cleanupAutoHide();
     document.removeEventListener("click", onDocClick);
     document.removeEventListener("keydown", onKeyDown);
     if (state.themeBeforeCram) {

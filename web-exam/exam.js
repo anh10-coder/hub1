@@ -545,10 +545,10 @@ async function renderResults() {
     .map((key) => {
       const p = parts[key];
       return `
-        <div class="card stack-sm" style="background: var(--surface-alt);">
-          <span class="text-muted" style="font-size: 0.82rem; font-weight: 600;">${p.label}</span>
+        <div class="stack-xs" style="padding: 12px 14px; border-radius: 12px; background: var(--surface-alt);">
+          <span class="text-muted" style="font-size: 0.8rem; font-weight: 600;">${p.label}</span>
           <strong class="mono" style="font-size: 1.35rem;">${p.earned.toFixed(2)} / ${p.max.toFixed(2)}đ</strong>
-          <span class="text-muted" style="font-size: 0.8rem;">${p.count} câu</span>
+          <span class="text-muted" style="font-size: 0.78rem;">${p.count} câu</span>
         </div>
       `;
     })
@@ -576,17 +576,19 @@ async function renderResults() {
         keyHtml = `<strong>Đáp án đúng:</strong> <span class="mono">${escapeHtml(d.accepted_answers.join(" | "))}</span>`;
       }
       return `
-        <article class="card stack-sm" style="background: var(--surface-alt);">
+        <article class="stack-xs" style="padding: 14px 0; border-bottom: 1px solid oklch(0.5 0.02 252 / 0.14);">
           <div class="row-between">
             <span class="badge ${d.is_correct ? "badge-ok" : "badge-danger"}">
               Câu ${idx + 1} · ${d.earned_score.toFixed(2)} / ${d.max_score.toFixed(2)}đ
             </span>
-            <span class="badge">${escapeHtml(d.chapter_tag)}</span>
+            <span class="text-muted" style="font-size: 0.78rem;">${escapeHtml(d.chapter_tag)}</span>
           </div>
           ${q ? renderPromptHtml(q.prompt, q.media_assets) : ""}
           <p>${keyHtml}</p>
-          <div class="callout callout-ok"><strong>Ý cốt lõi:</strong> ${escapeHtml(d.core_point)}</div>
-          ${d.explanation ? `<p class="text-muted" style="font-size: 0.9rem;"><strong>Giải thích:</strong> ${escapeHtml(d.explanation)}</p>` : ""}
+          <div style="padding: 6px 12px; border-left: 3px solid var(--ok); background: var(--ok-soft); border-radius: 0 8px 8px 0; font-size: 0.9rem;">
+            <strong>Ý cốt lõi:</strong> ${escapeHtml(d.core_point)}
+          </div>
+          ${d.explanation ? `<details class="explain-fold"><summary>Xem giải thích ▾</summary><div class="explain-body">${escapeHtml(d.explanation)}</div></details>` : ""}
         </article>
       `;
     })

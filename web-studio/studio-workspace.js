@@ -209,14 +209,14 @@ export async function mountStudioWorkspace(container, { expiresAt = null, onLogo
           body = `<p><strong>Đáp án:</strong> <span class="mono" style="color:var(--ok);font-weight:700;">${escapeHtml(q.accepted_answers.join(" | "))}</span></p>`;
         }
         return `
-          <article class="card stack-sm" style="background: var(--surface-alt);">
-            <div class="row-between">
+          <article class="stack-xs" style="padding: 12px 0; border-bottom: 1px solid oklch(0.5 0.02 252 / 0.14);">
+            <div class="row-between" style="font-size: 0.78rem;">
               <span class="badge badge-primary">Câu ${idx + 1} · ${q.question_type}</span>
-              <span class="badge">${escapeHtml(q.chapter_tag)}</span>
+              <span class="text-muted">${escapeHtml(q.chapter_tag)}</span>
             </div>
             ${renderPromptHtml(q.prompt, q.media_assets)}
             ${body}
-            <div class="callout callout-ok" style="font-size: 0.875rem;">
+            <div style="padding: 5px 10px; border-left: 3px solid var(--ok); background: var(--ok-soft); border-radius: 0 8px 8px 0; font-size: 0.86rem;">
               <strong>Ý cốt lõi:</strong> ${escapeHtml(q.core_point)}
             </div>
           </article>`;

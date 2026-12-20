@@ -30,7 +30,7 @@
       display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
     .drawer-filters {
       display: grid;
@@ -47,6 +47,8 @@
       min-height: 36px;
       padding: 0 10px;
       font-size: 0.82rem;
+      border-color: transparent;
+      background: var(--surface-alt);
     }
     .jump-form {
       display: inline-flex;
@@ -60,75 +62,30 @@
       padding: 0 8px;
       text-align: center;
       font-size: 0.82rem;
+      border-color: transparent;
+      background: var(--surface-alt);
     }
-    .opt-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-    .opt-item {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--sp-3);
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-    .opt-item.is-correct {
-      border-color: var(--ok-border);
-      background: var(--ok-soft);
-      font-weight: 600;
-    }
-    .opt-btn {
+
+    /* Mục 1 + 3D + 6A: Airy borderless editorial reading stream */
+    .study-stream {
       width: 100%;
-      text-align: left;
-      min-height: 44px;
-      cursor: pointer;
+      max-width: 780px;
+      margin-inline: auto;
+      display: flex;
+      flex-direction: column;
     }
-    .opt-btn[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: var(--primary-soft);
-    }
-    .opt-item.is-wrong {
-      border-color: var(--danger-border);
-      background: var(--danger-soft);
-    }
-    .tf-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--sp-3);
-      align-items: center;
-      padding: 10px 14px;
-      border: 1px solid var(--border);
-      border-radius: var(--r-md);
-    }
-    .tf-toggle { display: inline-flex; gap: 5px; }
-    .tf-toggle button {
-      min-width: 48px;
-      min-height: 38px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    .tf-toggle button[aria-pressed="true"] {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: var(--primary);
-    }
-    .core-point-box {
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      border-left: 3.5px solid var(--ok);
-      background: var(--ok-soft);
-      font-size: 0.92rem;
-    }
-    .study-card {
+    .study-item {
+      padding: 20px 4px;
+      border-bottom: 1px solid oklch(0.5 0.02 252 / 0.14);
       content-visibility: auto;
-      contain-intrinsic-size: auto 240px;
+      contain-intrinsic-size: auto 220px;
+      transition: background 180ms var(--ease-out);
     }
-    .study-card.is-jump-highlight {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px var(--primary-soft);
+    .study-item:last-child { border-bottom: 0; }
+    .study-item.is-jump-highlight {
+      background: color-mix(in oklch, var(--primary-soft) 50%, transparent);
+      border-radius: 14px;
+      padding-inline: 14px;
     }
     .q-meta-line {
       display: flex;
@@ -147,19 +104,143 @@
       padding: 2px 8px;
       border-radius: 6px;
     }
+    .q-prompt {
+      font-size: 1rem;
+      line-height: 1.62;
+    }
+    .opt-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    /* Flat borderless options in Read mode (zero 3-layer box nesting) */
+    .opt-row-flat {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: transparent;
+      transition: background 180ms var(--ease-out);
+    }
+    .opt-row-flat.is-correct {
+      background: var(--ok-soft);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .opt-row-flat.is-correct .spring-check-svg { color: var(--ok); margin-top: 2px; }
+    .opt-row-flat.is-spoiler-pick { cursor: pointer; }
+    .opt-row-flat.is-spoiler-pick:hover { background: var(--surface-alt); }
+
+    /* Interactive Practice buttons (clean subtle border only for clickable targets) */
+    .opt-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--sp-3);
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid oklch(0.5 0.02 252 / 0.16);
+      background: var(--surface);
+      transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+    .opt-item.is-correct {
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+      font-weight: 600;
+    }
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .opt-btn:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: var(--border-strong);
+    }
+    .opt-btn:active:not(:disabled) { transform: scale(0.99); }
+    .opt-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .opt-item.is-wrong {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+    .tf-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--sp-3);
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid oklch(0.5 0.02 252 / 0.12);
+    }
+    .tf-row:last-child { border-bottom: 0; }
+    .tf-row.is-correct { background: var(--ok-soft); border-radius: 10px; }
+    .tf-row.is-wrong { background: var(--danger-soft); border-radius: 10px; }
+    .tf-toggle { display: inline-flex; gap: 5px; }
+    .tf-toggle button {
+      min-width: 48px;
+      min-height: 36px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .tf-toggle button[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .core-point-flat {
+      padding: 6px 12px;
+      border-left: 3px solid var(--ok);
+      background: color-mix(in oklch, var(--ok-soft) 50%, transparent);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+    .reveal-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--r-pill);
+      border: 0;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      align-self: flex-start;
+      transition: background 160ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+    .reveal-pill-btn:hover { background: color-mix(in oklch, var(--primary-soft) 70%, var(--primary) 12%); }
+    .reveal-pill-btn:active { transform: scale(0.96); }
+
+    .practice-stage {
+      width: 100%;
+      max-width: 780px;
+      margin-inline: auto;
+    }
     .toc-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-      gap: 5px;
+      grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+      gap: 4px;
       max-height: 210px;
       overflow-y: auto;
       padding-top: 6px;
     }
     .toc-btn {
       position: relative;
-      min-height: 36px;
+      min-height: 34px;
       border-radius: 8px;
-      border: 1px solid var(--border);
+      border: 0;
       background: var(--surface-alt);
       color: var(--text);
       font-family: var(--font-mono);
@@ -167,22 +248,13 @@
       font-size: 0.78rem;
       cursor: pointer;
     }
-    .toc-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .toc-btn:hover { background: var(--surface-hover); }
     .toc-btn.is-current {
       outline: 2px solid var(--primary);
       outline-offset: 1px;
-      border-color: var(--primary);
     }
-    .toc-btn.is-right {
-      background: var(--ok-soft);
-      border-color: var(--ok-border);
-      color: var(--ok);
-    }
-    .toc-btn.is-wrong {
-      background: var(--danger-soft);
-      border-color: var(--danger-border);
-      color: var(--danger);
-    }
+    .toc-btn.is-right { background: var(--ok-soft); color: var(--ok); }
+    .toc-btn.is-wrong { background: var(--danger-soft); color: var(--danger); }
     .toc-btn.is-debt::after {
       content: "";
       position: absolute;
@@ -205,28 +277,35 @@
     .mobile-study-bar {
       position: fixed;
       left: 12px;
-      right: 82px;
+      right: 84px;
       bottom: 16px;
       z-index: 45;
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 6px;
-      padding: 6px;
-      border-radius: 14px;
-      background: color-mix(in oklch, var(--surface) 92%, transparent);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-strong);
-      box-shadow: var(--shadow-md);
+      gap: 5px;
+      padding: 5px;
+      border-radius: var(--r-pill);
+      background: color-mix(in oklch, var(--surface) 88%, transparent);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid oklch(0.5 0.02 252 / 0.18);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.4), var(--shadow-md);
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
     }
     .mobile-study-bar .btn {
-      min-height: 36px;
-      padding: 0 10px;
+      min-height: 34px;
+      padding: 0 12px;
       font-size: 0.8rem;
-      border-radius: 9px;
+      border-radius: var(--r-pill);
+      border: 0;
     }
     @media (min-width: 768px) {
       .mobile-study-bar { display: none !important; }
+    }
+    /* Mục 5: Flat Sync Dialog (no nested .card boxes) */
+    .sync-section {
+      padding-top: var(--sp-3);
+      border-top: 1px solid oklch(0.5 0.02 252 / 0.14);
     }
   </style>
 </head>
@@ -235,7 +314,7 @@
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
 
   <main id="main-content" class="container stack">
-    <!-- THANH CÔNG CỤ DUY NHẤT (OMNIBAR): MÔN + ĐỌC/LUYỆN + TÌM + ICON TOOLS + POPOVER MỤC LỤC -->
+    <!-- 1A + Mục 2: THANH CÔNG CỤ DUY NHẤT (TỰ ẨN KHI CUỘN XUỐNG, KHÔNG VIỀN CON RỐI) -->
     <header id="study-omnibar" class="omnibar" aria-label="Thanh công cụ ôn tập">
       <label for="subject-select" class="sr-only">Môn học</label>
       <select id="subject-select" class="omni-select"></select>
@@ -253,7 +332,12 @@
       </div>
 
       <div class="omni-tools">
-        <button type="button" id="cram-toggle" class="omni-chip is-warn" role="switch" aria-checked="false" title="Chế độ 15 phút: ẩn chi tiết phụ, chỉ giữ đáp án & ý cốt lõi">
+        <!-- 3D: Active Recall spoiler toggle (Che đáp án & Ý cốt lõi) -->
+        <button type="button" id="spoiler-toggle" class="omni-chip" role="switch" aria-checked="false" title="Tự nhẩm: che mờ đáp án & Ý cốt lõi, chạm từng câu để hé lộ">
+          <span id="spoiler-icon"></span><span>Che</span>
+        </button>
+
+        <button type="button" id="cram-toggle" class="omni-chip is-warn" role="switch" aria-checked="false" title="15 phút trước giờ G: chỉ giữ đáp án & ý cốt lõi">
           <span id="cram-icon"></span><span>15p</span>
         </button>
 
@@ -276,7 +360,7 @@
         <button type="button" id="open-sync-btn" class="omni-chip is-icon" title="Đồng bộ tiến độ 6 ký tự" aria-label="Đồng bộ 6 ký tự"></button>
       </div>
 
-      <!-- NGĂN LỌC & MỤC LỤC BUNG GỌN NGAY DƯỚI THANH -->
+      <!-- 5A: NGĂN LỌC & MỤC LỤC TRƯỢT MƯỢT NGAY DƯỚI THANH -->
       <div id="study-drawer-popover" class="omni-popover stack-sm" hidden>
         <div class="drawer-filters">
           <div>
@@ -311,45 +395,45 @@
 
     <div id="study-alert" role="status" aria-live="polite" hidden></div>
 
-    <!-- KHU VỰC 1: ĐỌC ĐỀ CƯƠNG -->
-    <section id="read-view" class="stack-sm" aria-label="Danh sách đề cương"></section>
+    <!-- KHU VỰC 1: ĐỌC ĐỀ CƯƠNG (PHẲNG THOÁNG, 3D ACTIVE RECALL) -->
+    <section id="read-view" class="study-stream" aria-label="Danh sách đề cương"></section>
 
     <!-- KHU VỰC 2: LUYỆN CÂU & DỌN SỔ NỢ -->
-    <section id="practice-view" class="stack-sm" aria-label="Luyện câu tương tác" hidden></section>
+    <section id="practice-view" class="practice-stage stack-sm" aria-label="Luyện câu tương tác" hidden></section>
 
-    <nav id="pagination-bar" class="row-between" aria-label="Phân trang" hidden>
+    <nav id="pagination-bar" class="study-stream row-between" style="flex-direction: row;" aria-label="Phân trang" hidden>
       <button type="button" id="prev-page-btn" class="omni-chip">← Trước</button>
       <span id="page-indicator" class="mono text-muted" style="font-size: 0.82rem;"></span>
       <button type="button" id="next-page-btn" class="omni-chip">Sau →</button>
     </nav>
   </main>
 
-  <!-- THANH 1 TAY GỌN TRÊN ĐIỆN THOẠI (KHÔNG ĐÈ NÚM XOAY BÊN PHẢI) -->
+  <!-- THANH 1 TAY GỌN TRÊN ĐIỆN THOẠI (TỰ ẨN KHI MỞ BÁNH RĂNG) -->
   <nav id="mobile-study-bar" class="mobile-study-bar" aria-label="Thao tác nhanh" hidden>
     <button type="button" id="mob-prev-btn" class="btn">←</button>
     <button type="button" id="mob-main-btn" class="btn btn-primary">Kiểm tra</button>
     <button type="button" id="mob-toc-btn" class="btn">#</button>
   </nav>
 
-  <!-- MODAL ĐỒNG BỘ 6 KÝ TỰ -->
+  <!-- Mục 5: MODAL ĐỒNG BỘ PHẲNG (KHÔNG LỒNG .card TRONG DIALOG) -->
   <dialog id="sync-dialog" class="hub-dialog" aria-labelledby="sync-dialog-title">
-    <div class="stack" style="padding: var(--sp-4);">
+    <div class="stack-sm" style="padding: var(--sp-5);">
       <div class="row-between">
-        <h2 id="sync-dialog-title">Đồng bộ mã 6 ký tự</h2>
+        <h2 id="sync-dialog-title" style="font-size: 1.05rem;">Đồng bộ mã 6 ký tự</h2>
         <button type="button" id="sync-close-btn" class="omni-chip" aria-label="Đóng">Đóng</button>
       </div>
-      <div class="card stack-sm" style="background: var(--surface-alt); padding: var(--sp-3);">
-        <button type="button" id="gen-sync-code-btn" class="btn btn-primary">Lấy mã thiết bị này</button>
-        <div id="generated-code-box" hidden style="text-align: center; padding-top: 4px;">
-          <p class="mono" id="generated-code-text" style="font-size: 1.6rem; font-weight: 700; letter-spacing: 0.24em;"></p>
+      <div class="sync-section stack-xs">
+        <button type="button" id="gen-sync-code-btn" class="btn btn-primary" style="width: 100%;">Lấy mã từ thiết bị này</button>
+        <div id="generated-code-box" hidden style="text-align: center; padding-top: 6px;">
+          <p class="mono" id="generated-code-text" style="font-size: 1.65rem; font-weight: 700; letter-spacing: 0.24em;"></p>
           <p id="generated-code-exp" class="text-muted" style="font-size: 0.78rem;"></p>
         </div>
       </div>
-      <form id="claim-sync-form" class="card stack-sm" style="background: var(--surface-alt); padding: var(--sp-3);">
+      <form id="claim-sync-form" class="sync-section stack-xs">
         <div class="row" style="gap: 6px;">
           <label class="sr-only" for="claim-code-input">Nhập mã 6 ký tự</label>
-          <input id="claim-code-input" class="input mono" maxlength="6" placeholder="MÃ 6 SỐ" style="flex: 1; min-height: 38px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700;">
-          <button type="submit" class="btn btn-ok" style="min-height: 38px;">Nhận</button>
+          <input id="claim-code-input" class="input mono" maxlength="6" placeholder="NHẬP MÃ 6 KÝ TỰ" style="flex: 1; min-height: 40px; text-transform: uppercase; letter-spacing: 0.18em; font-weight: 700;">
+          <button type="submit" class="btn btn-ok" style="min-height: 40px;">Nhận</button>
         </div>
         <p id="claim-status-msg" style="font-size: 0.82rem;" role="status" hidden></p>
       </form>
