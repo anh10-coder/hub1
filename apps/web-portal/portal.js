@@ -1,12 +1,12 @@
 /**
- * HUB v2 Web Portal — Study-First Workbench:
- * - Instant outline search/jump from top omnibar, 1-tap resume banner,
- *   high-density Kokuyo subject cards (direct Đọc / Luyện / Nợ actions),
- *   and unobtrusive secondary 6-char exam room capsule.
+ * HUB v2 Web Portal — Study-First Magic Bento Workbench (2A + 2B + 1A + 5A):
+ * - Auto-hide omnibar (1A), flat borderless telemetry strip (2A), zero duplicate resume banner,
+ *   featured recent-subject Bento card with desktop cursor spotlight (2B), and 5A View Transition morph.
  */
 
 import {
   ICONS,
+  attachAutoHideOmnibar,
   escapeHtml,
   getDeviceSessionId,
   getStudyStats,
@@ -29,8 +29,8 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
   gearDial?.setContextSlots?.([]);
   gearDial?.setLocked?.(false);
 
+  const cleanupAutoHide = attachAutoHideOmnibar(document.getElementById("portal-omnibar"));
   const subjectsContainer = document.getElementById("subjects-container");
-  const resumeStrip = document.getElementById("resume-strip");
   const portalAlert = document.getElementById("portal-alert");
   const statStreakEl = document.getElementById("stat-streak");
   const statPracticedEl = document.getElementById("stat-practiced");
@@ -81,18 +81,16 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
       clearDebtCtaEl.href = totalDebt > 0
         ? "../web-study/index.html?mode=practice&debt=1"
         : "../web-study/index.html?mode=practice";
-      clearDebtCtaEl.style.borderColor = totalDebt > 0 ? "var(--warn-border)" : "";
-      clearDebtCtaEl.style.background = totalDebt > 0 ? "var(--warn-soft)" : "";
-      clearDebtCtaEl.style.color = totalDebt > 0 ? "var(--warn)" : "";
+      clearDebtCtaEl.classList.toggle("has-debt", totalDebt > 0);
     }
 
     const visible = allSubjects.filter((s) => s.has_content);
     subjectsContainer.setAttribute("aria-busy", "false");
 
     if (visible.length === 0) {
-      if (resumeStrip) resumeStrip.hidden = true;
+      subjectsContainer.removeAttribute("data-count");
       subjectsContainer.innerHTML = `
-        <div class="card empty-state" style="grid-column: 1 / -1;">
+        <div class="empty-state" style="grid-column: 1 / -1;">
           <p style="font-weight: 700; color: var(--text);">Chưa có đề cương nào trong kho.</p>
           <p style="margin-top: 4px; font-size: 0.85rem;">Mở núm xoay → Studio để nạp đề.</p>
         </div>
@@ -101,29 +99,15 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     }
 
     const primary = resolvePrimarySubject(visible);
-    if (resumeStrip && primary) {
-      const pTotal = Number(primary.question_count) || 0;
-      const pDone = Math.min(pTotal, practicedBySubject[primary.slug] || 0);
-      const pDebt = debtBySubject.get(primary.slug) || 0;
-      resumeStrip.hidden = false;
-      resumeStrip.innerHTML = `
-        <div class="resume-meta">
-          <span class="resume-mark">${ICONS.book}</span>
-          <div class="stack-xs" style="min-width:0;">
-            <strong style="font-family:var(--font-ui);font-size:0.96rem;">${escapeHtml(primary.name)}</strong>
-            <span class="text-muted mono" style="font-size:0.78rem;">${pDone}/${pTotal} câu${pDebt > 0 ? ` · ${pDebt} nợ` : ""}</span>
-          </div>
-        </div>
-        <div class="row" style="gap:6px;">
-          <a class="card-act-btn is-primary" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=read">${ICONS.book}<span>Đọc tiếp</span></a>
-          <a class="card-act-btn" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=practice">Luyện</a>
-          ${pDebt > 0 ? `<a class="card-act-btn is-debt" href="../web-study/index.html?subject=${encodeURIComponent(primary.slug)}&mode=practice&debt=1">Nợ ${pDebt}</a>` : ""}
-        </div>
-      `;
-    }
+    // Order the most recent subject first so it anchors the Bento grid cleanly
+    const ordered = primary
+      ? [primary, ...visible.filter((s) => s.slug !== primary.slug)]
+      : visible;
+    subjectsContainer.setAttribute("data-count", ordered.length > 1 ? "multi" : "single");
 
-    subjectsContainer.innerHTML = visible
+    subjectsContainer.innerHTML = ordered
       .map((subj, idx) => {
+        const isFeatured = idx === 0;
         const hue = CARD_HUES[idx % CARD_HUES.length];
         const totalQ = Number(subj.question_count) || 0;
         const practiced = Math.min(totalQ, practicedBySubject[subj.slug] || 0);
@@ -131,16 +115,19 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
         const debt = debtBySubject.get(subj.slug) || 0;
         const slugEnc = encodeURIComponent(subj.slug);
         return `
-          <article class="subject-card content-emerge" style="--hue: ${hue}" data-subject-card="${escapeHtml(subj.slug)}">
-            <div class="stack-xs">
-              <div class="row-between" style="flex-wrap:nowrap;gap:8px;">
-                <a class="subject-title-link" href="../web-study/index.html?subject=${slugEnc}&mode=read">${escapeHtml(subj.name)}</a>
-                <span class="mono text-muted" style="font-size:0.76rem;font-weight:700;">${practiced}/${totalQ} · ${pct}%</span>
+          <article class="subject-card content-emerge ${isFeatured ? "is-featured" : ""}" style="--hue: ${hue}" data-subject-card="${escapeHtml(subj.slug)}">
+            <div class="stack-sm">
+              <div class="subject-head">
+                <div class="row" style="gap: 8px;">
+                  <a class="subject-title-link" href="../web-study/index.html?subject=${slugEnc}&mode=read">${escapeHtml(subj.name)}</a>
+                  ${isFeatured && ordered.length > 1 ? `<span class="recent-tag">Gần nhất</span>` : ""}
+                </div>
+                <span class="mono text-muted" style="font-size:0.78rem;font-weight:700;">${practiced}/${totalQ} · ${pct}%</span>
               </div>
               <div class="prog-track" aria-hidden="true"><div class="prog-fill" style="width:${pct}%"></div></div>
             </div>
             <div class="card-actions">
-              <a class="card-act-btn is-primary" href="../web-study/index.html?subject=${slugEnc}&mode=read">${ICONS.book}<span>Đọc</span></a>
+              <a class="card-act-btn is-primary" href="../web-study/index.html?subject=${slugEnc}&mode=read">${ICONS.book}<span>${isFeatured ? "Đọc tiếp" : "Đọc"}</span></a>
               <a class="card-act-btn" href="../web-study/index.html?subject=${slugEnc}&mode=practice">Luyện</a>
               ${debt > 0 ? `<a class="card-act-btn is-debt mono" href="../web-study/index.html?subject=${slugEnc}&mode=practice&debt=1" title="Dọn câu nợ">Nợ ${debt}</a>` : ""}
             </div>
@@ -149,8 +136,16 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
       })
       .join("");
 
+    const canHover = window.matchMedia?.("(hover: hover)").matches;
     const cards = subjectsContainer.querySelectorAll(".subject-card");
     cards.forEach((card) => {
+      if (canHover) {
+        card.addEventListener("pointermove", (ev) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${(ev.clientX - rect.left).toFixed(1)}px`);
+          card.style.setProperty("--my", `${(ev.clientY - rect.top).toFixed(1)}px`);
+        }, { passive: true });
+      }
       card.addEventListener("pointerdown", () => {
         animateSpringTap(card);
         document.querySelectorAll("[data-vt-morph]").forEach((el) => {
@@ -169,7 +164,6 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     }
   }
 
-  // Instant search/jump directly from Portal omnibar into Study
   const searchForm = document.getElementById("portal-search-form");
   const searchInput = document.getElementById("portal-search-input");
   searchForm?.addEventListener("submit", (ev) => {
@@ -183,7 +177,6 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
     navigate(`../web-study/index.html${params.toString() ? `?${params}` : ""}`);
   });
 
-  // Compact secondary exam code capsule
   const codeInput = document.getElementById("room-code-input");
   if (codeInput) {
     codeInput.addEventListener("input", () => {
@@ -223,6 +216,7 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
 
   return () => {
     disposed = true;
+    cleanupAutoHide();
   };
 }
 

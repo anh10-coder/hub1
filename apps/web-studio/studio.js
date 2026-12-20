@@ -108,7 +108,12 @@ export async function mountView({ gearDial } = {}) {
       box.value = digit;
       syncOtpHidden();
       showLockError("");
-      if (digit && idx < 5) otpBoxes[idx + 1].focus();
+      if (digit) {
+        box.classList.remove("is-pop");
+        void box.offsetWidth;
+        box.classList.add("is-pop");
+        if (idx < 5) otpBoxes[idx + 1].focus();
+      }
     });
     box.addEventListener("keydown", (ev) => {
       if (ev.key === "Backspace") {

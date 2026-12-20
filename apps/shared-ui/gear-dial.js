@@ -136,14 +136,16 @@ export function mountGearDial({
   root.innerHTML = `
     <div class="gear-backdrop" data-gear-backdrop hidden></div>
     <div class="gear-dock" data-gear-dock>
-      <div class="gear-panel" data-gear-panel hidden role="dialog" aria-label="Điều khiển nhanh"></div>
-      <div class="gear-arc-stage" data-gear-arc hidden>
-        <div class="gear-arc-track" aria-hidden="true">
-          ${CNC_ROTOR_SVG}
-          <span class="gear-index-notch" aria-hidden="true"></span>
+      <div class="gear-unified-sheet" data-gear-sheet hidden role="dialog" aria-label="Điều khiển nhanh">
+        <div class="gear-panel" data-gear-panel></div>
+        <div class="gear-arc-stage" data-gear-arc>
+          <div class="gear-arc-track" aria-hidden="true">
+            ${CNC_ROTOR_SVG}
+            <span class="gear-index-notch" aria-hidden="true"></span>
+          </div>
+          <div class="gear-readout-pill" data-gear-readout aria-live="polite"></div>
+          <div class="gear-arc-items" data-gear-items></div>
         </div>
-        <div class="gear-readout-pill" data-gear-readout aria-live="polite"></div>
-        <div class="gear-arc-items" data-gear-items></div>
       </div>
       <button type="button" class="gear-fab" data-gear-toggle aria-label="Mở núm xoay điều khiển" aria-expanded="false">
         <span class="gear-cog" data-gear-cog>${ICONS.gear}</span>
@@ -154,6 +156,7 @@ export function mountGearDial({
   `;
 
   const backdrop = root.querySelector("[data-gear-backdrop]");
+  const sheetHost = root.querySelector("[data-gear-sheet]");
   const panelHost = root.querySelector("[data-gear-panel]");
   const arcStage = root.querySelector("[data-gear-arc]");
   const arcItemsEl = root.querySelector("[data-gear-items]");
@@ -387,9 +390,9 @@ export function mountGearDial({
   function setOpen(nextOpen, focusSlotId = null) {
     state.open = Boolean(nextOpen);
     root.setAttribute("data-open", String(state.open));
+    document.body.classList.toggle("gear-dial-open", state.open);
     backdrop.hidden = !state.open;
-    arcStage.hidden = !state.open;
-    panelHost.hidden = !state.open;
+    sheetHost.hidden = !state.open;
     fabBtn.setAttribute("aria-expanded", String(state.open));
     fabBtn.setAttribute("aria-label", state.open ? "Đóng núm xoay" : "Mở núm xoay điều khiển");
     if (typeof onSpringTap === "function") onSpringTap(fabBtn);
