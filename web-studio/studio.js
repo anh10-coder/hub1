@@ -4,10 +4,10 @@
  * an authenticated HttpOnly 2FA session (`GET /api/studio/auth/session` or `POST /login`).
  */
 
-import { ICONS, apiFetch, initSplash } from "../shared-ui/core.js?v=20261220d";
-import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220d";
-import { animateSpringTap } from "../shared-ui/motion.js?v=20261220d";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220d";
+import { ICONS, apiFetch, initSplash } from "../shared-ui/core.js?v=20261220e";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220e";
+import { animateSpringTap } from "../shared-ui/motion.js?v=20261220e";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220e";
 
 export async function mountView({ gearDial } = {}) {
   let disposed = false;
@@ -71,7 +71,7 @@ export async function mountView({ gearDial } = {}) {
   async function unlockWorkspace(expiresAt) {
     if (disposed) return;
     try {
-      const mod = await import("./studio-workspace.js?v=20261220d");
+      const mod = await import("./studio-workspace.js?v=20261220e");
       if (disposed) return;
       lockScreen.hidden = true;
       workspaceHost.hidden = false;
@@ -195,7 +195,8 @@ export async function mountView({ gearDial } = {}) {
   };
 }
 
-if (typeof window !== "undefined" && window.location.pathname.includes("/web-studio/")) {
+if (typeof window !== "undefined" && !window.__HUB_SHELL_ACTIVE__ && window.location.pathname.includes("/web-studio/")) {
+  window.__HUB_SHELL_ACTIVE__ = true;
   const gearDial = mountGearDial({ active: "studio", onSpringTap: animateSpringTap });
   initSplash();
   mountView({ gearDial, navigate: navigateTo }).then((unmount) => {

@@ -9,8 +9,8 @@ import {
   escapeHtml,
   renderMath,
   renderPromptHtml,
-} from "../shared-ui/core.js?v=20261220d";
-import { animateReveal } from "../shared-ui/motion.js?v=20261220d";
+} from "../shared-ui/core.js?v=20261220e";
+import { animateReveal } from "../shared-ui/motion.js?v=20261220e";
 
 const SAMPLE_TEXT = `Bài 7: Dân số & Công thức mẫu
 

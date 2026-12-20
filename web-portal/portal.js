@@ -11,11 +11,11 @@ import {
   getDeviceSessionId,
   getStudyStats,
   initSplash,
-} from "../shared-ui/core.js?v=20261220d";
-import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220d";
-import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js?v=20261220d";
-import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js?v=20261220d";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220d";
+} from "../shared-ui/core.js?v=20261220e";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220e";
+import { fetchSWR, prefetchSubjectBank } from "../shared-ui/idb-cache.js?v=20261220e";
+import { animateCountUp, animateSpringTap, animateStagger } from "../shared-ui/motion.js?v=20261220e";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220e";
 
 const CARD_HUES = [252, 162, 34, 215];
 const LAST_SUBJECT_KEY = "hub_v2_last_subject";
@@ -220,7 +220,8 @@ export async function mountView({ gearDial, navigate = navigateTo } = {}) {
   };
 }
 
-if (typeof window !== "undefined" && window.location.pathname.includes("/web-portal/")) {
+if (typeof window !== "undefined" && !window.__HUB_SHELL_ACTIVE__ && window.location.pathname.includes("/web-portal/")) {
+  window.__HUB_SHELL_ACTIVE__ = true;
   const gearDial = mountGearDial({ active: "portal", onSpringTap: animateSpringTap });
   initSplash();
   mountView({ gearDial, navigate: navigateTo }).then((unmount) => {

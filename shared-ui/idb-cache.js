@@ -3,7 +3,7 @@
  * Pure Web API (IndexedDB + Map) — zero dependencies, < 30ms warm reads.
  */
 
-import { apiFetchWithMeta } from "./core.js?v=20261220d";
+import { apiFetchWithMeta } from "./core.js?v=20261220e";
 
 const DB_NAME = "hub_v2_cache";
 const STORE_NAME = "kv";

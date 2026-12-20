@@ -8,13 +8,13 @@
  * - MDN View Transitions API: https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition
  */
 
-import { prefetchSubjectBank } from "./idb-cache.js?v=20261220d";
+import { prefetchSubjectBank } from "./idb-cache.js?v=20261220e";
 
 const ROUTE_MAP = {
-  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js?v=20261220d" },
-  study: { path: "../web-study/index.html", module: "../web-study/study.js?v=20261220d" },
-  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js?v=20261220d" },
-  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js?v=20261220d" },
+  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js?v=20261220e" },
+  study: { path: "../web-study/index.html", module: "../web-study/study.js?v=20261220e" },
+  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js?v=20261220e" },
+  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js?v=20261220e" },
 };
 
 const templateCache = new Map();
@@ -98,7 +98,8 @@ async function loadRouteModule(routeKey) {
 
 export function prefetchRoute(urlLike) {
   const resolved = resolveRouteKey(urlLike);
-  if (!resolved) return;
+  // Never SPA-prefetch web-exam so exam room stays strictly isolated on its own clean page load
+  if (!resolved || resolved.key === "exam") return;
   loadTemplate(resolved.key).catch(() => {});
   loadRouteModule(resolved.key).catch(() => {});
   if (resolved.key === "study") {
@@ -151,8 +152,9 @@ function applyTemplateToDom(tpl) {
 
 export async function navigateTo(urlLike, { replace = false, push = true } = {}) {
   const resolved = resolveRouteKey(urlLike);
-  if (!resolved) {
-    window.location.href = urlLike;
+  // Always use full-page navigation when entering/leaving web-exam to guarantee strict memory & theme isolation
+  if (!resolved || resolved.key === "exam" || shellState.activeRoute === "exam") {
+    window.location.href = resolved ? resolved.url.href : urlLike;
     return;
   }
   if (shellState.navigating) return;
@@ -204,6 +206,7 @@ export async function navigateTo(urlLike, { replace = false, push = true } = {})
 }
 
 export function registerShell({ routeKey, gearDial, unmount = null } = {}) {
+  if (typeof window !== "undefined") window.__HUB_SHELL_ACTIVE__ = true;
   if (gearDial) shellState.gearDial = gearDial;
   if (routeKey) {
     shellState.activeRoute = routeKey;
