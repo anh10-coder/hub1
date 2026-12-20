@@ -4,7 +4,7 @@
  * Zero audio, zero external animation library, zero study/studio code.
  */
 
-import { LEADERBOARD_POLL_INTERVAL_MS } from "../shared-ui/config.js";
+import { LEADERBOARD_POLL_INTERVAL_MS } from "../shared-ui/config.js?v=20261220";
 import {
   ICONS,
   apiFetch,
@@ -13,9 +13,9 @@ import {
   initSplash,
   renderMath,
   renderPromptHtml,
-} from "../shared-ui/core.js";
-import { mountGearDial } from "../shared-ui/gear-dial.js";
-import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js";
+} from "../shared-ui/core.js?v=20261220";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220";
+import { mountShortAnswer4Box } from "../shared-ui/short-answer-4box.js?v=20261220";
 
 const deviceId = getDeviceSessionId();
 const el = {};

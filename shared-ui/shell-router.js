@@ -8,13 +8,13 @@
  * - MDN View Transitions API: https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition
  */
 
-import { prefetchSubjectBank } from "./idb-cache.js";
+import { prefetchSubjectBank } from "./idb-cache.js?v=20261220";
 
 const ROUTE_MAP = {
-  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js" },
-  study: { path: "../web-study/index.html", module: "../web-study/study.js" },
-  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js" },
-  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js" },
+  portal: { path: "../web-portal/index.html", module: "../web-portal/portal.js?v=20261220" },
+  study: { path: "../web-study/index.html", module: "../web-study/study.js?v=20261220" },
+  exam: { path: "../web-exam/index.html", module: "../web-exam/exam.js?v=20261220" },
+  studio: { path: "../web-studio/index.html", module: "../web-studio/studio.js?v=20261220" },
 };
 
 const templateCache = new Map();
@@ -64,7 +64,7 @@ async function loadTemplate(routeKey) {
   const spec = ROUTE_MAP[routeKey];
   if (!spec) throw new Error(`Unknown route: ${routeKey}`);
   const absUrl = new URL(spec.path, import.meta.url).href;
-  const res = await fetch(absUrl, { cache: "force-cache" });
+  const res = await fetch(absUrl, { cache: "no-cache" });
   if (!res.ok) throw new Error(`Failed to fetch route ${routeKey}`);
   const html = await res.text();
   const doc = new DOMParser().parseFromString(html, "text/html");

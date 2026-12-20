@@ -4,7 +4,7 @@
  * NEVER imported by web-exam.
  */
 
-import { ICONS } from "./core.js";
+import { ICONS } from "./core.js?v=20261220";
 
 const CHIPS = [
   { id: "off", label: "Tắt" },

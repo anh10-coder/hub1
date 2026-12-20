@@ -4,10 +4,10 @@
  * an authenticated HttpOnly 2FA session (`GET /api/studio/auth/session` or `POST /login`).
  */
 
-import { ICONS, apiFetch, initSplash } from "../shared-ui/core.js";
-import { mountGearDial } from "../shared-ui/gear-dial.js";
-import { animateSpringTap } from "../shared-ui/motion.js";
-import { navigateTo, registerShell } from "../shared-ui/shell-router.js";
+import { ICONS, apiFetch, initSplash } from "../shared-ui/core.js?v=20261220";
+import { mountGearDial } from "../shared-ui/gear-dial.js?v=20261220";
+import { animateSpringTap } from "../shared-ui/motion.js?v=20261220";
+import { navigateTo, registerShell } from "../shared-ui/shell-router.js?v=20261220";
 
 export async function mountView({ gearDial } = {}) {
   let disposed = false;
@@ -71,7 +71,7 @@ export async function mountView({ gearDial } = {}) {
   async function unlockWorkspace(expiresAt) {
     if (disposed) return;
     try {
-      const mod = await import("./studio-workspace.js");
+      const mod = await import("./studio-workspace.js?v=20261220");
       if (disposed) return;
       lockScreen.hidden = true;
       workspaceHost.hidden = false;
